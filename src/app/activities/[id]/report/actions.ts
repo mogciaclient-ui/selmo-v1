@@ -1,7 +1,8 @@
 "use server";
 
 import { isSeqmoAllowed } from "@/lib/seqmo/server";
-
+import { axcelOrderReasons, axcelLossDetails } from "@/domain/activities/axcel-reasons";
+import { optionalReportNumber } from "@/domain/activities/optional-number";
 import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
 import { salesManualContext } from "@/lib/activities/sales-manuals";
 import { missingReportFields } from "@/domain/schedules/report-requirements";
@@ -21,14 +22,17 @@ const text = (max = 500) => z.string().trim().max(max);
 const optionalText = (max = 500) => text(max).optional().default("");
 const reportSchema = z.object({
   id: z.uuid(), activityOwnerId: z.uuid(), registrationType: z.enum(["actual", "planned"]), salesType: text(100), salesProcess: text(100),
-  activityStatus: text(100), activityDate: z.iso.date(), product: text(200), customerContact: optionalText(200), progressStep: optionalText(200),
-  confidence: text(100), collaborationProposal: optionalText(100), electricityProposal: optionalText(100), dealChange: optionalText(100),
+  activityStatus: text(100), activityDate: z.iso.date(), product: text(200), customerContact: optionalText(200),
+  axcelOrderReason: z.union([z.enum(axcelOrderReasons), z.literal("")]).optional(),
+  axcelLossDetail: z.union([z.enum(axcelLossDetails), z.literal("")]).optional(),
+  confidence: text(100), collaborationProposal: optionalText(100), dealChange: optionalText(100),
   customerAttribute: optionalText(200),
   startTime: text(5), endTime: text(5), details: optionalText(5000), visitCount: optionalText(100),
   appointmentType: optionalText(200), negotiator: optionalText(200), negotiatorTitle: optionalText(200), dealStage: optionalText(100), vendor: optionalText(200),
   model: optionalText(200), proposedModel: optionalText(200), currentLeaseCompany: optionalText(200), leaseCompany: optionalText(200),
-  currentLeaseFee: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional().default(""), proposedLeaseFee: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional().default(""),
-  remainingLeasePayments: z.union([z.literal(""), z.coerce.number().int().min(0)]).optional().default(""), pricingSetting: optionalText(100), aiTranscript: optionalText(30000),
+  currentLeaseFee: optionalReportNumber, proposedLeaseFee: optionalReportNumber,
+  stayMinutes: optionalReportNumber, plannedStayMinutes: optionalReportNumber,
+  remainingLeasePayments: optionalReportNumber, pricingSetting: optionalText(100), aiTranscript: optionalText(30000),
   audioPath: optionalText(1000), audioContentType: optionalText(100),
 });
 
@@ -56,11 +60,17 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   if (["IT営業外活動", "IT同行活動", "CS営業活動", "CS営業外活動"].includes(input.salesType)) requiredCommon.push(["stayMinutes", "滞在時間"]);
   const missingField = missing(requiredCommon);
   if (missingField) return { message: `${missingField[1]}を入力してください。` };
-  if (input.salesType === "IT営業活動" && !list("proposedProducts").length) return { message: "提案商材を1つ以上選択してください。" };
-  let activityQuery = context.db.from("activities").select("id,department_id,employee_id,customer_id,title,schedule_details,common_report").eq("id", input.id).eq("organization_id", context.organizationId);
+  let activityQuery = context.db.from("activities").select("id,updated_at,department_id,employee_id,customer_id,title,schedule_details,common_report").eq("id", input.id).eq("organization_id", context.organizationId);
   activityQuery = activityQuery.eq("employee_id", context.employeeId);
   const { data: activity, error: lookupError } = await activityQuery.maybeSingle();
   if (lookupError || !activity) return { message: "この活動を登録する権限がありません。" };
+  if (formData.has("draftBase")) {
+    const { data: draft, error: draftError } = await context.db.from("activity_report_drafts").select("revision")
+      .eq("activity_id", input.id).eq("organization_id", context.organizationId).eq("employee_id", context.employeeId).maybeSingle();
+    if (draftError || new Date(activity.updated_at).getTime() !== new Date(value("draftBase")).getTime() || (draft?.revision ?? 0) !== Number(value("draftRevision"))) {
+      return { message: "別の画面で活動または下書きが更新されました。入力内容をコピーしてから再読み込みしてください。" };
+    }
+  }
   if (input.audioPath && !input.audioPath.startsWith(`${context.organizationId}/activities/${input.id}/`)) return { message: "アップロードした音声の保存先が不正です。" };
 
   const attendeeEmployeeIds: string[] = [];
@@ -94,19 +104,22 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   if (!masterProducts) return { message: "商材マスタを取得できませんでした。" };
   const historicalProducts = [previousCommon.product, activity.schedule_details?.product, ...(Array.isArray(previousCommon.products) ? previousCommon.products.map((p: { name?: string }) => p.name) : [])].filter((name): name is string => typeof name === "string" && Boolean(name));
   const allowedProducts = new Set([...masterProducts, ...historicalProducts]);
-  if (products.some(product => !allowedProducts.has(product.name)) || list("proposedProducts").some(name => !allowedProducts.has(name))) return { message: "商材マスタから有効な商材を選択してください。" };
-  const grossProfit = value("orderGrossProfit");
-  if (grossProfit && (!Number.isFinite(Number(grossProfit)) || Number(grossProfit) < 0)) return { message: "受注粗利は0以上の金額を入力してください。" };
+  if (products.some(product => !allowedProducts.has(product.name))) return { message: "商材マスタから有効な商材を選択してください。" };
+  const hasNextAction = input.salesType === "IT営業活動" && input.activityStatus === "提案中";
+  const showNextActionOnCalendar = hasNextAction && value("showNextActionOnCalendar") === "1";
+  if (hasNextAction && !z.iso.date().safeParse(value("nextVisitDate")).success) return { message: "次回訪問予定日を確認してください。" };
   const common = {
     ...previousCommon,
     registrationType: input.registrationType, salesType: input.salesType, salesProcess: input.salesProcess, activityStatus: input.activityStatus,
-    activityDate: input.activityDate, product: input.product, products, progressStep: input.progressStep,
-    confidence: input.confidence, collaborationProposal: input.collaborationProposal, electricityProposal: input.electricityProposal,
-    dealChange: input.dealChange, proposedProducts: list("proposedProducts"), contactRoles: list("contactRoles"),
+    activityDate: input.activityDate, product: input.product, products,
+    confidence: input.confidence, collaborationProposal: input.collaborationProposal,
+    dealChange: input.dealChange, contactRoles: list("contactRoles"),
     customerAttribute: input.customerAttribute,
-    activityLocation: value("activityLocation"), priority: value("priority"), nextVisitDate: value("nextVisitDate"),
-    expectedOrderYear: value("expectedOrderYear"), expectedOrderMonth: value("expectedOrderMonth"), orderAmount: value("orderAmount"), orderGrossProfit: formData.has("orderGrossProfit") ? grossProfit : previousCommon.orderGrossProfit ?? "", orderQuantity: value("orderQuantity"), orderDate: value("orderDate"),
-    lossReason: value("lossReason"), holdReason: value("holdReason"), commonNotes: value("commonNotes"), nextActionDetails: value("nextActionDetails"), followUpVisitDate: value("followUpVisitDate"),
+    activityLocation: value("activityLocation"), priority: value("priority"), nextVisitDate: hasNextAction ? value("nextVisitDate") : "", showNextActionOnCalendar,
+    expectedOrderYear: value("expectedOrderYear"), expectedOrderMonth: value("expectedOrderMonth"), orderAmount: value("orderAmount"), orderQuantity: value("orderQuantity"), orderDate: value("orderDate"),
+    lossReason: value("lossReason"), holdReason: value("holdReason"), commonNotes: value("commonNotes"), nextActionDetails: hasNextAction ? value("nextActionDetails") : "", followUpVisitDate: "",
+    ...(input.axcelOrderReason !== undefined ? { axcelOrderReason: input.axcelOrderReason } : {}),
+    ...(input.axcelLossDetail !== undefined ? { axcelLossDetail: input.axcelLossDetail } : {}),
     oaOrderReason: value("oaOrderReason"), oaLossDetail: value("oaLossDetail"),
     speakerSeparationStatus: analysisRequested ? "pending" : String(previousCommon.speakerSeparationStatus ?? ""),
     aiAnalysisStatus: analysisRequested ? "waiting_for_speaker_separation" : String(previousCommon.aiAnalysisStatus ?? ""),
@@ -122,32 +135,41 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
     currentLeaseCompany: input.currentLeaseCompany, leaseCompany: input.leaseCompany,
     currentLeaseFee: input.currentLeaseFee, proposedLeaseFee: input.proposedLeaseFee,
     remainingLeasePayments: input.remainingLeasePayments, pricingSetting: input.pricingSetting,
-    stayMinutes: value("stayMinutes"), plannedStayMinutes: value("plannedStayMinutes"), travelMinutes: value("travelMinutes"), returnTime: value("returnTime"),
+    stayMinutes: input.stayMinutes, plannedStayMinutes: input.plannedStayMinutes, travelMinutes: value("travelMinutes"), returnTime: value("returnTime"),
     csCustomerRank: value("csCustomerRank"), itCustomerRank: value("itCustomerRank"), respondent: value("respondent"), vehicle: value("vehicle"), csActivityContent: value("csActivityContent"), episode: value("episode"),
     csNonSalesActivity: value("csNonSalesActivity"), constructionContent: value("constructionContent"), constructionProgress: value("constructionProgress"),
     homeworkAcquired: value("homeworkAcquired"), homeworkDetails: value("homeworkDetails"), nextAppointment: value("nextAppointment"), effectMeasurementItems: list("effectMeasurementItems"), referral: value("referral"), remote: value("remote"),
     ...(analysisRequested ? { aiTranscript: input.aiTranscript, audioPath: input.audioPath, aiAnalysisRequested: true, speakerSeparationStatus: "pending", aiAnalysisStatus: "waiting_for_speaker_separation" } : {}),
   };
   const now = new Date().toISOString();
-  if (input.registrationType === "actual") {
-    const { error } = await context.db.from("activity_individual_reports").upsert({
-      organization_id: context.organizationId, activity_id: input.id, employee_id: input.activityOwnerId,
-      report: individual, updated_at: now,
-    }, { onConflict: "activity_id,employee_id" });
-    if (error) return { message: error.code === "42P01" ? "活動報告用のDB更新が未適用です。" : "個別活動報告を保存できませんでした。" };
-  }
   const summary = [input.salesType, input.product, input.activityStatus, input.registrationType === "actual" ? input.details : "活動予定"].filter(Boolean).join(" / ");
-  const activityUpdate = {
-    common_report: common,
-    employee_id: input.activityOwnerId,
-    ...(startsAt && endsAt ? { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() } : {}),
-    result: input.registrationType === "actual" ? summary : null,
-    status: input.registrationType === "actual" ? "completed" : "scheduled", updated_at: now,
-  };
-  const { error } = await context.db.from("activities").update(activityUpdate).eq("id", input.id).eq("organization_id", context.organizationId);
-  if (error) return { message: error.code === "42703" ? "活動報告用のDB更新が未適用です。" : "共通活動を保存できませんでした。" };
+  if (formData.has("draftBase")) {
+    const { error } = await context.db.rpc("commit_activity_report_draft", {
+      p_activity: input.id, p_org: context.organizationId, p_employee: context.employeeId,
+      p_revision: Number(value("draftRevision")), p_base: value("draftBase"),
+      p_common: common, p_individual: individual, p_start: startsAt!.toISOString(), p_end: endsAt!.toISOString(),
+      p_result: summary, p_actual: input.registrationType === "actual",
+    });
+    if (error) return { message: error.message.includes("draft_conflict") ? "別の画面で更新されました。入力内容をコピーしてから再読み込みしてください。" : "活動を保存できませんでした。入力内容は保持しています。" };
+  } else {
+    if (input.registrationType === "actual") {
+      const { error } = await context.db.from("activity_individual_reports").upsert({
+        organization_id: context.organizationId, activity_id: input.id, employee_id: input.activityOwnerId,
+        report: individual, updated_at: now,
+      }, { onConflict: "activity_id,employee_id" });
+      if (error) return { message: "個別活動報告を保存できませんでした。" };
+    }
+    const { error } = await context.db.from("activities").update({
+      common_report: common, schedule_details: { ...(activity.schedule_details ?? {}), timeUndecided: false },
+      employee_id: input.activityOwnerId, starts_at: startsAt!.toISOString(), ends_at: endsAt!.toISOString(),
+      result: input.registrationType === "actual" ? summary : null,
+      status: input.registrationType === "actual" ? "completed" : "scheduled", updated_at: now,
+    }).eq("id", input.id).eq("organization_id", context.organizationId);
+    if (error) return { message: "共通活動を保存できませんでした。" };
+  }
 
   const scheduleDetails = (activity.schedule_details ?? {}) as Record<string, unknown>;
+  let syncWarning = "";
   try {
     const syncedOpportunityId = input.registrationType === "actual" ? await syncOpportunityFromActivity(context.db, {
       organizationId: context.organizationId,
@@ -162,11 +184,11 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
       product: input.product,
       salesType: input.salesType || String(scheduleDetails.salesType ?? ""),
       salesProcess: input.salesProcess || String(scheduleDetails.salesProcess ?? ""),
-      progressStep: input.progressStep || String(scheduleDetails.progressStep ?? ""),
+      progressStep: String(previousCommon.progressStep ?? scheduleDetails.progressStep ?? ""),
       activityStatus: input.activityStatus,
       confidence: input.confidence,
     }) : String(scheduleDetails.opportunityId ?? "");
-    const nextVisitDate = value("nextVisitDate") || value("followUpVisitDate");
+    const nextVisitDate = showNextActionOnCalendar ? value("nextVisitDate") : "";
     await syncNextVisitFromReport(context.db, {
       organizationId: context.organizationId,
       sourceActivityId: input.id,
@@ -179,13 +201,13 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
       opportunityName: String(scheduleDetails.opportunityName ?? ""),
       salesType: input.salesType || String(scheduleDetails.salesType ?? ""),
       salesProcess: input.salesProcess || String(scheduleDetails.salesProcess ?? ""),
-      progressStep: input.progressStep || String(scheduleDetails.progressStep ?? ""),
+      progressStep: String(previousCommon.progressStep ?? scheduleDetails.progressStep ?? ""),
       notes: value("nextActionDetails"),
       product: input.product, customerType: String(scheduleDetails.customerType ?? ""), area: String(scheduleDetails.area ?? ""),
     });
   } catch (syncError) {
     console.error("[activity-report] opportunity sync failed", { activityId: input.id, error: syncError });
-    return { success: true, message: "活動は保存しましたが、案件または次回訪問予定へ反映できませんでした。" };
+    syncWarning = "案件または次回訪問予定への反映に失敗しました。";
   }
 
   let message = "活動内容を保存しました。";
@@ -223,5 +245,5 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   revalidatePath("/targets");
   revalidatePath("/"); revalidatePath("/results"); revalidatePath("/customers"); revalidatePath("/opportunities"); revalidatePath(`/activities/${input.id}/report`);
   revalidatePath("/analysis");
-  return { success: true, message };
+  return { success: true, message: syncWarning ? `${message} ${syncWarning}` : message };
 }

@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { formatPostalCode, validPostalCode } from "@/domain/customers/postal-code";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 
 const base = z.object({ customerId: z.uuid(), externalId: z.string().trim().min(1).max(100) });
-const branchSchema = base.extend({ name: z.string().trim().min(1).max(200), kana: z.string().trim().max(200), postalCode: z.string().trim().max(20), prefecture: z.string().trim().max(50), address: z.string().trim().max(500), phone: z.string().trim().max(50), fax: z.string().trim().max(50), notes: z.string().trim().max(2000) });
+const branchSchema = base.extend({ name: z.string().trim().min(1).max(200), kana: z.string().trim().max(200), postalCode: z.string().trim().max(20).transform(formatPostalCode).refine(validPostalCode, "郵便番号は7桁で入力してください。"), prefecture: z.string().trim().max(50), address: z.string().trim().max(500), phone: z.string().trim().max(50), fax: z.string().trim().max(50), notes: z.string().trim().max(2000) });
 const kana = z.string().trim().min(1, "担当者名［カナ］を入力してください。").max(100).regex(/^[ァ-ヶー\s]+$/, "カナは全角カタカナで入力してください。");
 const contactSchema = base.extend({
   lastName: z.string().trim().min(1, "姓を入力してください。").max(100), firstName: z.string().trim().min(1, "名を入力してください。").max(100),

@@ -1,18 +1,26 @@
 "use client";
 
+import { TimeSelect } from "./time-select";
+
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Bot, BriefcaseBusiness, CalendarDays, Clock3, LoaderCircle, MapPin, Pencil, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { deleteActivity, type MutateActivityState, updateActivity } from "@/app/activities/actions";
 import type { DashboardActivity } from "@/domain/dashboard/types";
+import { calendarActivityDetailHref } from "@/domain/calendar/activity-detail-link";
 import { activityTypeLabel } from "@/domain/activities/labels";
 import { categoryOptions, completionLabel, customerTypes, defaultScheduleType, isMissingResult, scheduleTypeLabels, type ScheduleCategory } from "@/domain/schedules/rules";
+
+const timeFormatter = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false });
+const dateFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" });
+const longDateFormatter = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric", weekday: "short" });
 
 const initialState: MutateActivityState = {};
 
 export function ActivityDetailsDialog({ activity, variant = "calendar", canManage = false }: { activity: DashboardActivity; variant?: "calendar" | "list" | "button"; calendarView?: "month" | "week"; canManage?: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState(false);
+  const [opened, setOpened] = useState(false);
   const [updateState, updateAction, updatePending] = useActionState(updateActivity, initialState);
   const [deleteState, deleteAction, deletePending] = useActionState(deleteActivity, initialState);
   const headingId = useId();
@@ -40,11 +48,13 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
     }
   }, [deleteState.success, updateState.success]);
 
+  const timeUndecided = activity.scheduleDetails?.timeUndecided === true;
   const date = toTokyoDate(activity.startsAt);
   const startTime = toTokyoTime(activity.startsAt);
   const endTime = toTokyoTime(activity.endsAt);
-  const opportunityHref = opportunityDetailHref(activity);
+  const opportunityHref = calendarActivityDetailHref(activity, canManage);
   function openDialog() {
+    setOpened(true);
     setEditing(false);
     dialogRef.current?.showModal();
   }
@@ -52,13 +62,14 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
   return (
     <>
       <button type="button" onClick={openDialog} className={`block w-full rounded-lg border p-2 text-left text-xs transition ${overdue ? "border-red-300 bg-red-50 text-red-800 hover:bg-red-100" : "border-slate-200 bg-white text-slate-800 hover:bg-amber-50"} ${variant === "button" ? "w-auto" : ""}`}>
-        <span className="block font-bold tabular-nums">{startTime}〜{endTime}</span>
+        <span className="block font-bold tabular-nums">{timeUndecided ? "-:--" : `${startTime}〜${endTime}`}</span>
         <span className="mt-1 block truncate font-bold">{activity.customerName ?? "顧客未設定"}</span>
         <span className="mt-1 block truncate">{String(activity.scheduleDetails?.area ?? activity.scheduleDetails?.location ?? "エリア未設定")} · {String(activity.scheduleDetails?.customerType ?? "顧客種別未設定")}</span>
         <span className={`mt-1 block text-[10px] font-bold ${overdue ? "text-red-700" : "text-slate-500"}`}>{stateLabel}{overdue ? "・結果未入力" : ""}</span>
       </button>
 
       <dialog ref={dialogRef} onClose={() => setEditing(false)} aria-labelledby={headingId} className="m-auto w-[min(560px,calc(100%-2rem))] rounded-2xl border border-slate-200 bg-white p-0 text-[#18212f] shadow-2xl backdrop:bg-slate-950/40">
+        {opened && <>
         <div className="border-b border-slate-100 px-6 py-5">
           <div className="flex items-start justify-between gap-4">
             <div><p className="text-xs font-semibold text-amber-800">予定の詳細</p><h2 id={headingId} className="mt-1 text-xl font-bold">{activity.title}</h2></div>
@@ -78,8 +89,8 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="日付" name="date" type="date" defaultValue={date} required />
-                <Field label="開始" name="startTime" type="time" defaultValue={startTime} required />
-                <Field label="終了" name="endTime" type="time" defaultValue={endTime} required />
+                <Field label="開始" name="startTime" type="time" defaultValue={timeUndecided ? "" : startTime} required />
+                <Field label="終了" name="endTime" type="time" defaultValue={timeUndecided ? "" : endTime} required />
               </div>
               {updateState.message && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{updateState.message}</p>}
             </div>
@@ -94,7 +105,7 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
               <Detail icon={MapPin} label="顧客" value={activity.customerName ?? "顧客未設定"} />
               <Detail icon={CalendarDays} label="日付" value={formatTokyoDate(activity.startsAt)} />
               <p className={`rounded-lg p-3 text-sm font-bold ${overdue ? "bg-red-50 text-red-700" : "bg-slate-50"}`}>{stateLabel}</p>
-              <Detail icon={Clock3} label="時間" value={`${startTime}〜${endTime}`} />
+              <Detail icon={Clock3} label="時間" value={timeUndecided ? "-:--" : `${startTime}〜${endTime}`} />
               <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs font-semibold text-slate-400">活動種別</p><p className="mt-1 text-sm font-semibold">{activityTypeLabel(activity.activityType)}</p></div>
               {(activity.scheduleDetails?.area || activity.scheduleDetails?.location) && <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs font-semibold text-slate-400">エリア</p><p className="mt-1 text-sm font-semibold">{String(activity.scheduleDetails.area ?? activity.scheduleDetails.location)}</p></div>}
               {activity.scheduleDetails?.notes && <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs font-semibold text-slate-400">備考</p><p className="mt-1 whitespace-pre-wrap text-sm">{String(activity.scheduleDetails.notes)}</p></div>}
@@ -106,7 +117,7 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
               {(updateState.message || deleteState.message) && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{updateState.message ?? deleteState.message}</p>}
             </div>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              {opportunityHref && <Link href={opportunityHref} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-amber-300 hover:bg-amber-50"><BriefcaseBusiness size={16} />過去の活動内容</Link>}
+              {opportunityHref && <Link href={opportunityHref} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-amber-300 hover:bg-amber-50"><BriefcaseBusiness size={16} />{canManage ? "過去の活動内容" : "顧客ページへ"}</Link>}
             </div>
             {canManage && <Link href={`/activities/${activity.id}/report`} className="mt-5 block rounded-xl bg-amber-100 p-3 text-center text-sm font-bold text-amber-900">活動詳細・結果入力へ</Link>}
             {canManage && <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -118,6 +129,7 @@ export function ActivityDetailsDialog({ activity, variant = "calendar", canManag
             </div>}
           </div>
         )}
+        </>}
       </dialog>
     </>
   );
@@ -129,22 +141,17 @@ function Detail({ icon: Icon, label, value }: { icon: typeof CalendarDays; label
 
 function Field({ label, name, type = "text", defaultValue, required }: { label: string; name: string; type?: string; defaultValue: string; required?: boolean }) {
   const id = useId();
-  return <div><label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label><input id={id} name={name} type={type} defaultValue={defaultValue} required={required} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-amber-500" /></div>;
+  return <div><label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>{type === "time" ? <TimeSelect id={id} name={name} interval={30} defaultValue={defaultValue} required={required} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-500"/> : <input id={id} name={name} type={type} defaultValue={defaultValue} required={required} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-amber-500" />}</div>;
 }
 
 function toTokyoDate(value: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+  return dateFormatter.format(new Date(value));
 }
 
 function toTokyoTime(value: string) {
-  return new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
+  return timeFormatter.format(new Date(value));
 }
 
 function formatTokyoDate(value: string) {
-  return new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "long", day: "numeric", weekday: "short" }).format(new Date(value));
-}
-
-function opportunityDetailHref(activity: DashboardActivity) {
-  const opportunityId = activity.scheduleDetails?.opportunityId;
-  return typeof opportunityId === "string" && opportunityId ? `/opportunities/${opportunityId}?activityId=${activity.id}#activity-detail` : null;
+  return longDateFormatter.format(new Date(value));
 }

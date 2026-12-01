@@ -1,3 +1,4 @@
+import Form from "next/form";
 import { Search, X } from "lucide-react";
 import Link from "next/link";
 export type OpportunitySearchValues=Record<string,string|string[]|undefined>;
@@ -7,7 +8,7 @@ const prefs=["北海道","青森県","岩手県","宮城県","秋田県","山形
 export function OpportunitySearchForm({values,members,departments=[]}:{values:OpportunitySearchValues;members:{id:string;name:string}[];departments?:{id:string;name:string}[]}){
  const v=(n:string)=>typeof values[n]==="string"?values[n] as string:""; const vs=(n:string)=>Array.isArray(values[n])?values[n] as string[]:values[n]?[values[n] as string]:[];
  const searched=v("searched")==="1";
- return <form className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+ return <Form action="/opportunities" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
   <input type="hidden" name="searched" value="1"/>
   <details open={searched}>
   <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 marker:content-none hover:bg-slate-50"><span className="font-bold">絞り込み条件を開く</span>{searched&&<span className="text-xs font-semibold text-slate-400">条件を適用中 ▲</span>}</summary>
@@ -22,7 +23,7 @@ export function OpportunitySearchForm({values,members,departments=[]}:{values:Op
    <Section title="カスタム検索"><Grid><Field label="販社（部分一致検索）" n="vendor" value={v("vendor")}/><Range label="受注予定日" a="closeFrom" b="closeTo" av={v("closeFrom")} bv={v("closeTo")} type="date"/><Range label="提案リース料金" a="leaseFeeMin" b="leaseFeeMax" av={v("leaseFeeMin")} bv={v("leaseFeeMax")} type="number"/><Multi label="商品" n="products" values={vs("products")} options={products}/><Checks label="商談ステージ" n="stages" values={vs("stages")} options={[["approach","アプローチ"],["discovery","現状確認"],["proposal","提案"],["closing","クロージング"]]}/><Multi label="販社" n="vendors" values={vs("vendors")} options={vendors}/><Multi label="契約書コピー" n="contractCopies" values={vs("contractCopies")} options={["◎","×"]}/><Multi label="明細コピー" n="detailCopies" values={vs("detailCopies")} options={["◎","×"]}/><Range label="リース開始年月日" a="leaseStartFrom" b="leaseStartTo" av={v("leaseStartFrom")} bv={v("leaseStartTo")} type="date"/><Range label="リース終了年月日" a="leaseEndFrom" b="leaseEndTo" av={v("leaseEndFrom")} bv={v("leaseEndTo")} type="date"/></Grid></Section>
   </div><div className="sticky bottom-0 flex justify-end gap-2 border-t bg-white/95 px-5 py-4 backdrop-blur"><Link href="/opportunities" className="flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold text-slate-500"><X size={16}/>クリア</Link><button className="flex items-center gap-2 rounded-xl bg-[#f2c94c] px-6 py-2.5 text-sm font-bold hover:bg-[#e5ad00]"><Search size={17}/>検索する</button></div>
   </details>
- </form>
+ </Form>
 }
 function Section({title,children}:{title:string;children:React.ReactNode}){return <section className="space-y-4"><h3 className="border-l-4 border-[#e5ad00] pl-3 text-sm font-bold">{title}</h3>{children}</section>}
 function Grid({children}:{children:React.ReactNode}){return <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{children}</div>}

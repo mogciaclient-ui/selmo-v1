@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from 'next/link';
 import type {AuthContext} from '@/lib/auth/types';
 import {canActAsSalesRep} from '@/lib/auth/roles';
@@ -6,15 +7,20 @@ import {closingPeriod,defaultClosingMonth,summarizeMetrics} from '@/domain/analy
 import {monthWeeks,dailyNumberSeries,addDailyNumbers} from '@/domain/analytics/daily-dashboard';
 import {DailyReportForm} from './today-daily-report';
 import {DailyDashboardSummary} from './daily-dashboard-summary';
-export async function DashboardDailySection({context,today,monthValue,calendarQuery={},ownOnly=false}:{context:AuthContext;today:string;monthValue?:string;ownOnly?:boolean;calendarQuery?:Record<string,string|string[]|undefined>}){
+export const dashboardDailyData = cache(async (context: AuthContext, today: string, monthValue: string | undefined, ownOnly: boolean) => {
  const month=/^20\d{2}-(0[1-9]|1[0-2])$/.test(monthValue??'')?monthValue!:defaultClosingMonth(today);const period=closingPeriod(month);const weeks=monthWeeks(month);const days:string[]=[];for(let d=new Date(`${period.start}T00:00:00Z`);d.toISOString().slice(0,10)<=period.end;d.setUTCDate(d.getUTCDate()+1))days.push(d.toISOString().slice(0,10));
- const [scopedMembers,ownDay]=await Promise.all([analyticsMembers(context),context.db.from('personal_daily_reports').select('id,employee_id,report_date,calls,appointments,new_count,user_count,new_calls,new_appointments,user_calls,user_appointments,outside_minutes,notes,updated_at').eq('organization_id',context.organizationId).eq('employee_id',context.employeeId).eq('report_date',today).maybeSingle()]);if(ownDay.error)throw new Error('今日の日報を取得できませんでした。');
+ const [scopedMembers,ownDay]=await Promise.all([analyticsMembers(context),canActAsSalesRep(context.role)?context.db.from('personal_daily_reports').select('id,employee_id,report_date,calls,appointments,new_count,user_count,new_calls,new_appointments,user_calls,user_appointments,outside_minutes,notes,updated_at').eq('organization_id',context.organizationId).eq('employee_id',context.employeeId).eq('report_date',today).maybeSingle():Promise.resolve({data:null,error:null})]);if(ownDay.error)throw new Error('今日の日報を取得できませんでした。');
  const members=ownOnly?scopedMembers.filter(member=>member.id===context.employeeId):scopedMembers;
  const canSelect=!ownOnly&&context.role!=='sales_rep';
  const data=await analyticsData(context,month,members.map(m=>m.id),{allActivities:true});
  const rows=members.map(m=>{const a=data.activities.filter(a=>a.employee_id===m.id),r=data.reports.filter(r=>r.employee_id===m.id);const series=dailyNumberSeries(a,r,period.start,period.end);return {id:m.id,name:m.name,month:addDailyNumbers([...series.values()]),weeks:weeks.map(w=>addDailyNumbers(days.filter(d=>d>=w.start&&d<=w.end).map(d=>series.get(d)!))),days:days.map(d=>series.get(d)!),metrics:summarizeMetrics(a,r,data.goals.filter(g=>g.employee_id===m.id),month)};});
  const contracts=rows.reduce((sum,row)=>sum+row.month.contracts,0);
  const target=rows.reduce((sum,row)=>sum+row.metrics.targetCount,0);
+
+ return { month, period, weeks, days, members, canSelect, ownDay, rows, contracts, target };
+});
+export async function DashboardDailySection({context,today,monthValue,calendarQuery={},ownOnly=false}:{context:AuthContext;today:string;monthValue?:string;ownOnly?:boolean;calendarQuery?:Record<string,string|string[]|undefined>}){
+ const { month, period, weeks, days, canSelect, ownDay, rows, contracts, target } = await dashboardDailyData(context, today, monthValue, ownOnly);
  return <section id="today-daily-report" className="scroll-mt-24 mb-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
   <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 md:px-6">
    <div><h2 className="text-sm font-bold text-slate-800">日報・行動進捗</h2><p className="mt-1 text-xs text-slate-500">{month.replace('-', '年')}月度{canSelect?'・対象メンバー合計':''}</p></div>

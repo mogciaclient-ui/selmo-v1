@@ -15,3 +15,11 @@ test("スケジュールのカテゴリー・活動種別から営業タイプ�
   assert.deepEqual(scheduleReportDefaults("accompaniment", "online"), { salesType: "IT同行活動", salesProcess: "IT同行活動" });
   assert.deepEqual(scheduleReportDefaults("non_sales", "construction"), { salesType: "IT営業外活動", salesProcess: "工事立ち会い" });
 });
+test("削除した進行工程・電気提案・提案商材・受注粗利は登録時に要求しない", () => {
+  for (const status of ["提案中", "受注", "失注"]) {
+    for (const actual of [true, false]) {
+      const fields = requiredReportFields("IT営業活動", status, actual);
+      for (const field of ["progressStep", "electricityProposal", "proposedProducts", "orderGrossProfit"]) assert(!fields.includes(field));
+    }
+  }
+});

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { NavigationLink } from "./navigation-link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { LogOut } from "lucide-react";
@@ -20,11 +20,11 @@ export function ManagerSidebarContent({ role, active, displayName, department }:
         <div className="mb-3 px-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#a3aab5]">{group.label}</div>
         <div className="space-y-2">{group.items.map((item) => {
           const current = item.match.includes(active);
-          return <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} className={`group flex items-center gap-2.5 rounded-[18px] px-3 py-3.5 text-[14px] font-medium transition ${current ? "bg-[linear-gradient(180deg,#fff2c8_0%,#ffe7a0_100%)] text-[#171717] shadow-[0_8px_18px_rgba(245,189,7,0.18)]" : "text-[#616875] hover:bg-[#f7f7fa] hover:text-[#171717]"}`}>
+          return <NavigationLink key={item.href} href={item.href} aria-current={current ? "page" : undefined} className={`group flex items-center gap-2.5 rounded-[18px] px-3 py-3.5 text-[14px] font-medium transition ${current ? "bg-[linear-gradient(180deg,#fff2c8_0%,#ffe7a0_100%)] text-[#171717] shadow-[0_8px_18px_rgba(245,189,7,0.18)]" : "text-[#616875] hover:bg-[#f7f7fa] hover:text-[#171717]"}`}>
             <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black transition ${current ? "bg-white text-[#d79d00]" : "bg-[#f1f2f5] text-[#8d94a1] group-hover:text-[#171717]"}`}>{item.number}</span>
             <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
             <span className={`text-[12px] transition ${current ? "text-[#d79d00]" : "text-[#c6ccd5] group-hover:text-[#8d94a1]"}`}>›</span>
-          </Link>;
+          </NavigationLink>;
         })}</div>
       </div>)}
     </nav>

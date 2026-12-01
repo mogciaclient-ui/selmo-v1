@@ -23,6 +23,7 @@ export function managerNavGroups(role: AuthRole): ManagerNavGroup[] {
         { href: "/customers", label: "顧客リスト", number: "05", match: ["/customers"] },
         { href: "/results", label: "打ち漏れ", number: "06", match: ["/results"] },
         { href: "/targets", label: "ターゲット", number: "07", match: ["/targets"] },
+        { href: "/reports", label: "レポート", number: "08", match: ["/reports"] },
       ],
     },
     { label: "02 — Enablement", items: enablement },

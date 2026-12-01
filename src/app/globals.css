@@ -22,3 +22,34 @@ button { cursor: pointer; }
   dialog { width: calc(100vw - 1rem) !important; max-height: calc(100dvh - 1rem); max-width: calc(100vw - 1rem); }
   .min-w-64 { min-width: 100%; }
 }
+
+/* Square check marks avoid confusing radio controls with the ○ choice label.
+   Native input types retain their single/multiple selection and keyboard behavior. */
+.activity-report-form input:is([type="checkbox"], [type="radio"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border: 1px solid #64748b;
+  border-radius: 2px;
+  background-color: white;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100%;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.activity-report-form input:is([type="checkbox"], [type="radio"]):checked {
+  border-color: #b45309;
+  background-color: #b45309;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.activity-report-form input:is([type="checkbox"], [type="radio"]):focus-visible {
+  outline: 2px solid #b45309;
+  outline-offset: 3px;
+}
+.activity-report-form input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.5; cursor: default; }
+@media (forced-colors: active) {
+  .activity-report-form input:is([type="checkbox"], [type="radio"]) { appearance: auto; -webkit-appearance: auto; }
+}

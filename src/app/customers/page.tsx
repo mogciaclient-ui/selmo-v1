@@ -1,3 +1,5 @@
+import Form from "next/form";
+import { customerListPlan, literalContains } from "@/domain/customers/list-plan";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import Link from "next/link";
 import { Building2, Download, Search, X } from "lucide-react";
@@ -32,7 +34,19 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const many = (key: string) => Array.isArray(values[key]) ? values[key] : values[key] ? [values[key] as string] : [];
   const searched = one("searched") === "1";
 
-  const customerQueries = Array.from({ length: 5 }, (_, page) => context.db.from("customers").select("id,external_id,department_id,name,phone,address,notes,assigned_employee_id,updated_at,registration_details").eq("organization_id", context.organizationId).order("updated_at", { ascending: false }).range(page * 1000, page * 1000 + 999));
+  const plan = customerListPlan(values);
+  const customerSelection = `id,external_id,department_id,name,phone,address,notes,assigned_employee_id,updated_at${plan.databasePaging ? ",registration_details" : ""}`;
+  function customerQuery(withCount = false) {
+    let request = context.db.from("customers").select(customerSelection, { count: withCount ? "exact" : undefined }).eq("organization_id", context.organizationId);
+    if (one("departmentId")) request = request.eq("department_id", one("departmentId"));
+    if (one("memberId")) request = request.eq("assigned_employee_id", one("memberId"));
+    if (one("customerName").trim()) request = request.ilike("name", literalContains(one("customerName")));
+    if (one("address").trim()) request = request.ilike("address", literalContains(one("address")));
+    if (one("prefecture").trim()) request = request.ilike("address", literalContains(one("prefecture")));
+    return request.order("updated_at", { ascending: false }).order("id");
+  }
+  const customerQueries = plan.databasePaging ? [customerQuery(true).range(plan.offset, plan.offset + plan.pageSize - 1)] : Array.from({ length: 5 }, (_, page) => customerQuery().range(page * 1000, page * 1000 + 999));
+  const customerResultsPromise = Promise.all(customerQueries);
   let opportunityQuery = context.db.from("opportunities").select("customer_id,branch_name,customer_contact,customer_type,product_name,products,status,sales_type,sales_process,department_id,employee_id").eq("organization_id", context.organizationId).limit(5000);
   let activityQuery = context.db.from("activities").select("customer_id,starts_at,department_id,employee_id").eq("organization_id", context.organizationId).limit(5000);
   const departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
@@ -44,7 +58,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     activityQuery = activityQuery.in("department_id", context.departmentIds);
   }
   const [customerPageResults, { data: rawOpportunities }, { data: rawActivities }, { data: departments }, { data: appUsers }, { data: productRows }] = await Promise.all([
-    Promise.all(customerQueries), opportunityQuery, activityQuery, departmentQuery,
+    customerResultsPromise,
+    (async () => { const results = await customerResultsPromise; const ids = results.flatMap(result => ((result.data ?? []) as unknown as { id: string }[]).map(row => row.id)); if (!ids.length) return { data: [] }; return ids.length <= 100 ? opportunityQuery.in("customer_id", ids) : opportunityQuery; })(),
+    (async () => { const results = await customerResultsPromise; const ids = results.flatMap(result => ((result.data ?? []) as unknown as { id: string }[]).map(row => row.id)); if (!ids.length) return { data: [] }; return ids.length <= 100 ? activityQuery.in("customer_id", ids) : activityQuery; })(),
+    departmentQuery,
     context.db.from("app_users").select("employee_id,employees(name),app_user_departments(department_id,departments(name))").eq("organization_id", context.organizationId).eq("status", "active").in("role", SALES_ROLES),
     context.db.from("products").select("name").eq("organization_id", context.organizationId).eq("status", "active").order("name"),
   ]);
@@ -52,7 +69,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const error = customerPageResults.find((result) => result.error)?.error ?? null;
   const members = ((appUsers ?? []) as unknown as AppUserRow[]).map((user) => ({ id: user.employee_id, name: first(user.employees)?.name ?? "—", department: first(user.app_user_departments[0]?.departments)?.name ?? "所属未設定", departmentIds: user.app_user_departments.map((item) => item.department_id) }));
   const productNames = (productRows ?? []).map((product) => product.name).filter((name) => !isExcludedProduct(name));
-  const customerRows = (rawCustomers ?? []) as CustomerRow[];
+  const customerRows = (rawCustomers ?? []) as unknown as CustomerRow[];
   const opportunityRows = (rawOpportunities ?? []) as OpportunityRow[];
   const activityRows = (rawActivities ?? []) as ActivityRow[];
 
@@ -86,9 +103,15 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     return true;
   });
 
-  const page = Math.max(1, Number(one("page")) || 1);
-  const pageSize = 20;
-  const visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
+  const { page, pageSize } = plan;
+  const totalRows = plan.databasePaging ? customerPageResults[0].count ?? rows.length : rows.length;
+  const visibleRows = plan.databasePaging ? rows : rows.slice((page - 1) * pageSize, page * pageSize);
+  if (!plan.databasePaging && visibleRows.length) {
+    const { data: metadata, error: metadataError } = await context.db.from("customers").select("id,registration_details").eq("organization_id", context.organizationId).in("id", visibleRows.map(row => row.id));
+    if (metadataError) throw new Error("顧客の登録情報を取得できませんでした。", { cause: metadataError });
+    const detailsById = new Map((metadata ?? []).map(row => [row.id, row.registration_details]));
+    for (const row of visibleRows) row.registration_details = detailsById.get(row.id) ?? null;
+  }
   const departmentOptions = (departments ?? []) as { id: string; name: string }[];
 
   return <AppShell active="/customers" displayName={context.displayName} department={context.departmentName}>
@@ -97,7 +120,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <CustomerRegistrationDialog departments={departmentOptions}/>
     </div></header>
     <main className="mx-auto max-w-[1500px] p-4 pb-24 md:p-8">
-      <form className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <Form action="/customers" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <input type="hidden" name="searched" value="1"/>
         <details open={searched}>
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 marker:content-none hover:bg-slate-50"><span className="font-bold">絞り込み条件を開く</span>{searched && <span className="text-xs font-semibold text-slate-400">条件を適用中 ▲</span>}</summary>
@@ -142,14 +165,14 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         </details>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-4 sm:px-5"><p className="hidden text-xs text-slate-400 sm:block">未入力の項目はすべて検索対象になります</p><div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-2 sm:ml-auto sm:flex sm:w-auto"><Link href="/customers" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600"><X size={16}/>クリア</Link><button className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#f2c94c] px-4 text-sm font-bold text-slate-950 shadow-sm hover:bg-[#e5b92f] sm:px-7"><Search size={17}/>この条件で検索</button></div></div>
         </details>
-      </form>
+      </Form>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5"><h2 className="font-bold">{searched ? "検索結果" : "顧客一覧"} <span className="text-amber-700">{rows.length}件</span></h2><a href="/api/customers/export" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"><Download size={15}/>CSVダウンロード</a></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5"><h2 className="font-bold">{searched ? "検索結果" : "顧客一覧"} <span className="text-amber-700">{totalRows}件</span></h2><a href="/api/customers/export" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600"><Download size={15}/>CSVダウンロード</a></div>
         {error ? <p className="p-8 text-sm text-red-600">顧客データを取得できませんでした。</p> : <div className="overflow-x-auto overscroll-x-contain"><table className="w-full min-w-[1100px] text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">No.</th><th className="px-4 py-3">顧客名</th><th className="px-4 py-3">拠点名</th><th className="px-4 py-3">都道府県</th><th className="px-4 py-3">住所</th><th className="px-4 py-3">最終活動日</th><th className="px-4 py-3 text-center">案件数</th><th className="px-4 py-3 text-right">操作</th></tr></thead>
           <tbody>{visibleRows.length ? visibleRows.map((row, index) => { const opportunities = relatedOpportunities.get(row.id) ?? []; const activities = relatedActivities.get(row.id) ?? []; const latest = activities.map((item) => item.starts_at).sort().at(-1); const details = row.registration_details ?? {}; const branchName = String(details.branchName || opportunities.find((item) => item.branch_name)?.branch_name || "本社"); const contacts = (Array.isArray(details.contacts) ? details.contacts as { name?: string }[] : []).map((item) => item.name).filter((name): name is string => Boolean(name)); const availableMembers = members.filter((member) => context.role === "organization_admin" || (context.role === "sales_rep" ? member.id === context.employeeId : Boolean(row.department_id && member.departmentIds.includes(row.department_id)))); const customer = { id: row.id, externalId: row.external_id, name: row.name, branchName }; return <tr key={row.id} className="border-t border-slate-100 hover:bg-amber-50/40"><td className="px-4 py-3 text-slate-400">{(page - 1) * pageSize + index + 1}</td><td className="px-4 py-3 font-bold"><Link href={`/customers/${row.external_id}`} className="hover:text-amber-800 hover:underline">{row.name}</Link></td><td className="px-4 py-3">{branchName}</td><td className="px-4 py-3">{findPrefecture(row.address) ?? "—"}</td><td className="max-w-[300px] truncate px-4 py-3 text-slate-600">{row.address ?? "—"}</td><td className="px-4 py-3">{latest ? formatDate(latest) : "—"}</td><td className="px-4 py-3 text-center font-bold">{opportunities.length}</td><td className="px-4 py-3"><div className="flex justify-end gap-1.5"><IconLink href={`/customers/${row.external_id}`} label="顧客詳細"><Building2 size={18}/></IconLink><CustomerOpportunityDialog customer={customer} contacts={contacts} members={availableMembers} products={productNames}/><CustomerContactDialog customer={customer}/></div></td></tr>; }) : <tr><td colSpan={8} className="py-20 text-center text-slate-400">条件に一致する顧客はありません</td></tr>}</tbody>
         </table></div>}
-        {rows.length > pageSize && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-xs text-slate-500"><span>{rows.length}件中 {(page - 1) * pageSize + 1}〜{Math.min(page * pageSize, rows.length)}件</span><div className="flex gap-2">{page > 1 && <Link href={pageHref(values, page - 1)} className="rounded-lg border px-3 py-2">前へ</Link>}{page * pageSize < rows.length && <Link href={pageHref(values, page + 1)} className="rounded-lg border px-3 py-2">次へ</Link>}</div></div>}
+        {totalRows > pageSize && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-xs text-slate-500"><span>{totalRows}件中 {(page - 1) * pageSize + 1}〜{Math.min(page * pageSize, totalRows)}件</span><div className="flex gap-2">{page > 1 && <Link href={pageHref(values, page - 1)} className="rounded-lg border px-3 py-2">前へ</Link>}{page * pageSize < totalRows && <Link href={pageHref(values, page + 1)} className="rounded-lg border px-3 py-2">次へ</Link>}</div></div>}
       </section>
     </main>
   </AppShell>;

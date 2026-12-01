@@ -141,12 +141,13 @@ export async function updateActivity(_: MutateActivityState, formData: FormData)
     await updateSalesActivity(createSupabaseSalesActivityRepository(context.db, context), {
       id: id.data, title: scheduleTypeLabels[input.activityType], activityType: input.activityType,
       startsAt: new Date(`${input.date}T${input.startTime}:00+09:00`).toISOString(), endsAt: new Date(`${input.date}T${input.endTime}:00+09:00`).toISOString(),
-      scheduleDetails: { ...(existing.schedule_details ?? {}), ...scheduleReportDefaults(input.category, input.activityType), category: input.category, customerType: input.customerType, area: input.area, product: input.product },
+      scheduleDetails: { ...(existing.schedule_details ?? {}), timeUndecided: false, ...scheduleReportDefaults(input.category, input.activityType), category: input.category, customerType: input.customerType, area: input.area, product: input.product },
     });
   } catch (error) { return { message: error instanceof Error ? error.message : "予定を更新できませんでした。" }; }
 
   revalidatePath("/targets");
   revalidatePath("/");
+  revalidatePath(`/activities/${id.data}/report`);
   return { success: true };
 }
 

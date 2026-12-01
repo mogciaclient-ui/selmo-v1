@@ -1,3 +1,4 @@
+import { toTokyoDateKey } from "../calendar/month-grid.ts";
 export const categoryOptions = {
   sales: { label: "営業活動", types: ["visit", "online"] },
   non_sales: { label: "営業外活動", types: ["documents", "construction", "survey", "follow_up"] },
@@ -12,7 +13,7 @@ export function validScheduleType(category: string, type: string) {
   return category in categoryOptions && (categoryOptions[category as ScheduleCategory].types as readonly string[]).includes(type);
 }
 export function defaultScheduleType(category: ScheduleCategory) { return category === "non_sales" ? "" : "visit"; }
-export function tokyoDate(value: string | Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value)); }
+export function tokyoDate(value: string | Date) { return toTokyoDateKey(value); }
 export function tokyoDayStart(value = new Date()) { return new Date(`${tokyoDate(value)}T00:00:00+09:00`).toISOString(); }
 export type CompletionActivity = { activityType: string; startsAt: string; status: string; result: string | null; completedAt?: string | null; wasOverdue?: boolean };
 export function isMissingResult(activity: CompletionActivity, now = new Date()) {

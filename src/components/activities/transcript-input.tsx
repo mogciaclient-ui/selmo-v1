@@ -1,5 +1,6 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
+import { useReportField } from "./report-form-context";
 import { insertTranscript, MAX_TRANSCRIPT_LENGTH } from "@/domain/activities/transcript";
 
 // Own state only: pasting a transcript never changes report category, status,
@@ -7,7 +8,7 @@ import { insertTranscript, MAX_TRANSCRIPT_LENGTH } from "@/domain/activities/tra
 export function TranscriptInput() {
   const id = useId();
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [transcript, setTranscript] = useState("");
+  const [transcript, setTranscript] = useReportField("aiTranscript");
   const overLimit = transcript.length > MAX_TRANSCRIPT_LENGTH;
   function validate(value: string) {
     ref.current?.setCustomValidity(value.length > MAX_TRANSCRIPT_LENGTH ? "文字起こしは30,000文字以内にしてください。" : "");

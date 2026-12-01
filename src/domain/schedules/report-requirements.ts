@@ -10,8 +10,8 @@ export function requiredReportFields(type: string, status: string, actual = true
   if (type === "IT同行活動") fields.push("activityLocation", "priority", "commonNotes");
   if (status === "失注" && type === "IT同行活動") fields.push("lossReason");
   if (it) {
-    fields.push("progressStep", "collaborationProposal", "electricityProposal", "dealChange", "proposedProducts", "visitCount", "appointmentOwnerId", "fieldOwnerId", "companionOwnerId", "appointmentType", "negotiator", "negotiatorTitle", "dealStage", "vendor", "model", "proposedModel", "currentLeaseCompany", "leaseCompany", "currentLeaseFee", "proposedLeaseFee", "remainingLeasePayments", "pricingSetting");
-    if (status === "提案中") fields.push("nextActionDetails"); else fields.push("followUpVisitDate");
+    fields.push("collaborationProposal", "dealChange", "visitCount", "appointmentOwnerId", "fieldOwnerId", "companionOwnerId", "appointmentType", "negotiator", "negotiatorTitle", "dealStage", "vendor", "model", "proposedModel", "currentLeaseCompany", "leaseCompany", "currentLeaseFee", "proposedLeaseFee", "remainingLeasePayments", "pricingSetting");
+    if (status === "提案中") fields.push("nextActionDetails");
     if (status === "受注") fields.push("oaOrderReason");
     if (status === "失注") fields.push("oaLossDetail");
   }

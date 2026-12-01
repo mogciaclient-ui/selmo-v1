@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BriefcaseBusiness, ChartNoAxesCombined, Handshake, Trophy } from "lucide-react";
@@ -10,7 +11,6 @@ import { getMissingActivities, missingCounts } from "@/infrastructure/supabase/m
 import { closingPeriod, defaultClosingMonth, rate, summarizeMetrics } from "@/domain/analytics/metrics";
 
 type Query = { month?: string; departmentId?: string };
-const salesRoles = ["sales_rep", "department_admin_sales_rep"] as const;
 
 export default async function ManagerDashboardPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [context, query] = await Promise.all([requireAuth(), searchParams]);
@@ -21,15 +21,14 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
 
   let departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
   if (context.role !== "organization_admin") departmentQuery = departmentQuery.in("id", context.departmentIds);
-  // 集計対象は営業活動をする人（営業担当・部門管理者兼営業担当）だけ。部門管理者・本部管理者は含めない。
-  const salesRoleQuery = context.db.from("app_users").select("employee_id").eq("organization_id", context.organizationId).eq("status", "active").in("role", salesRoles);
-  const [{ data: departmentRows }, allMembers, missingRows, { data: salesRoleRows, error: salesRoleError }] = await Promise.all([departmentQuery, analyticsMembers(context), getMissingActivities(context.db, context), salesRoleQuery]);
-  if (salesRoleError) throw new Error("営業メンバーを取得できませんでした。", { cause: salesRoleError });
-  const salesEmployeeIds = new Set((salesRoleRows ?? []).map((row) => row.employee_id as string));
+  const missingPromise = getMissingActivities(context.db, context);
+  void missingPromise.catch(() => {});
+  const [{ data: departmentRows }, allMembers] = await Promise.all([departmentQuery, analyticsMembers(context)]);
   const departments = (departmentRows ?? []) as { id: string; name: string }[];
   const departmentId = query.departmentId && departments.some((item) => item.id === query.departmentId) ? query.departmentId : "";
-  const members = allMembers.filter((member) => salesEmployeeIds.has(member.id) && (!departmentId || member.departmentId === departmentId));
-  const data = await analyticsData(context, month, members.map((member) => member.id));
+  // analyticsMembers already limits the result to active sales-role accounts.
+  const members = allMembers.filter(member => !departmentId || member.departmentId === departmentId);
+  const [data, missingRows] = await Promise.all([analyticsData(context, month, members.map(member => member.id)), missingPromise]);
   const names = new Map(members.map((member) => [member.id, member.name]));
   const missing = missingCounts(missingRows.filter((row) => names.has(row.employee_id)));
 
@@ -52,14 +51,14 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
 
   return <AppShell active="/dashboard" displayName={context.displayName} department={context.departmentName}>
     <div className="px-4 pt-4 md:px-6 lg:px-8"><div className="mx-auto max-w-[1480px]">
-      <form className="flex flex-wrap items-center gap-3">
+      <Form action="/dashboard" key={`${month}:${departmentId}`} className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#e0e4eb] bg-white px-3 py-2 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
           <span className="text-[12px] font-black text-[#596273]">{period.start.replaceAll("-", "/")} 〜 {period.end.replaceAll("-", "/")}</span>
           <input type="month" name="month" defaultValue={month} aria-label="集計月（20日締め）" className="h-8 rounded-[9px] border border-[#e4e8ef] bg-[#fcfcfd] px-2 text-[12px] font-black text-[#343b48] outline-none focus:border-[#e0bd4b]" />
         </div>
         {departments.length > 1 && <select name="departmentId" defaultValue={departmentId} aria-label="部署" className="h-[42px] rounded-[12px] border border-[#e0e4eb] bg-white px-3 text-[12px] font-black text-[#343b48] shadow-[0_1px_2px_rgba(17,24,39,0.04)] outline-none focus:border-[#e0bd4b]"><option value="">{context.role === "organization_admin" ? "全部署" : "担当部署すべて"}</option>{departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
         <button className="h-[42px] rounded-[12px] border border-[#ead8a8] bg-[#fffaf0] px-4 text-[12px] font-black text-[#8a6500] transition hover:bg-[#fff3cd]">表示</button>
-      </form>
+      </Form>
 
       <section className="mt-5 overflow-hidden rounded-[16px] border border-[#e4e8ef] bg-white shadow-[0_8px_22px_rgba(17,24,39,0.05)]">
         <div className="border-b border-[#eef1f5] bg-white px-4 py-4 lg:px-5"><p className="text-[11px] font-black uppercase tracking-[0.16em] text-[#8a6500]">Overview</p><h2 className="mt-1 text-[22px] font-black tracking-[-0.03em] text-[#171717]">チーム営業サマリー</h2><p className="mt-1.5 max-w-[720px] text-[13px] leading-6 text-[#596273]">{month.replace("-", "年")}月度（20日締め）の商談、受注、目標の進み具合を担当者別に確認します。</p></div>

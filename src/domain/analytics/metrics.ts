@@ -1,3 +1,4 @@
+import { toTokyoDateKey } from "../calendar/month-grid.ts";
 export function closingPeriod(month: string) {
   const [year, m] = month.split('-').map(Number);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || year < 2000 || year > 2100) throw new Error("集計月が正しくありません。");
@@ -13,7 +14,7 @@ export type DailyReport = { id: string; employee_id: string; report_date: string
 export type SalesGoal = { employee_id: string; target_count: number; target_gross_profit: number };
 export type Metrics = { visits: number; online: number; wins: number; orderAmount: number; grossProfit: number; unknownGrossProfit: number; proposalWon: number; proposalLost: number; daysTotal: number; daysCount: number; calls: number; appointments: number; newCount: number; userCount: number; outsideMinutes: number; reportDays: number; targetCount: number; targetGrossProfit: number; newCalls: number; newAppointments: number; userCalls: number; userAppointments: number; unsplitReportDays: number };
 export function emptyMetrics(): Metrics { return { visits: 0, online: 0, wins: 0, orderAmount: 0, grossProfit: 0, unknownGrossProfit: 0, proposalWon: 0, proposalLost: 0, daysTotal: 0, daysCount: 0, calls: 0, appointments: 0, newCount: 0, userCount: 0, outsideMinutes: 0, reportDays: 0, targetCount: 0, targetGrossProfit: 0, newCalls: 0, newAppointments: 0, userCalls: 0, userAppointments: 0, unsplitReportDays: 0 }; }
-function day(value: string) { return new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }); }
+function day(value: string) { return toTokyoDateKey(value); }
 function number(value: unknown) { const n = Number(String(value ?? '').replaceAll(',', '')); return Number.isFinite(n) && n >= 0 ? n : 0; }
 function status(a: MetricActivity) { const s = String(a.common_report?.activityStatus ?? ''); return ['提案','提案中'].includes(s) ? 'open' : s === '受注' ? 'won' : s === '失注' ? 'lost' : ''; }
 export function summarizeMetrics(activities: MetricActivity[], reports: DailyReport[], goals: SalesGoal[], month: string): Metrics {

@@ -1,3 +1,4 @@
+import { toTokyoDateKey } from "../calendar/month-grid.ts";
 import {closingPeriod} from './metrics.ts';
 import type {DailyReport,MetricActivity} from './metrics.ts';
 export const fieldTypes=['新規','GUP','他商材'] as const;
@@ -5,7 +6,7 @@ export const dailyClassification={restartAfterLost:false};
 export type FieldNumbers={appointments:number;revisits:number;wins:number};
 export type DailyNumbers={newCalls:number;newAppointments:number;userCalls:number;userAppointments:number;outsideMinutes:number;legacyDays:number;legacyCalls:number;legacyAppointments:number;field:Record<typeof fieldTypes[number],FieldNumbers>;otherActivities:number;contracts:number;unclassifiedActivities:number;unclassifiedCustomers:number;unclassifiedVisits:number};
 export function emptyDailyNumbers():DailyNumbers{return {newCalls:0,newAppointments:0,userCalls:0,userAppointments:0,outsideMinutes:0,legacyDays:0,legacyCalls:0,legacyAppointments:0,field:{新規:{appointments:0,revisits:0,wins:0},GUP:{appointments:0,revisits:0,wins:0},他商材:{appointments:0,revisits:0,wins:0}},otherActivities:0,contracts:0,unclassifiedActivities:0,unclassifiedCustomers:0,unclassifiedVisits:0};}
-function date(a:MetricActivity){return new Date(a.starts_at).toLocaleDateString('sv-SE',{timeZone:'Asia/Tokyo'});}
+function date(a:MetricActivity){return toTokyoDateKey(a.starts_at);}
 function caseKey(a:MetricActivity){const product=String(a.common_report?.product||a.schedule_details?.product||'').trim();return a.customer_id&&product?`${a.employee_id}:${a.customer_id}:${product}`:a.schedule_details?.opportunityId?`${a.employee_id}:case:${a.schedule_details.opportunityId}`:null;}
 export function dailyNumberSeries(activities:MetricActivity[],reports:DailyReport[],start:string,end:string,rules:{restartAfterLost:boolean}=dailyClassification,outcomeCutoff=end){
  const series=new Map<string,DailyNumbers>();for(let d=new Date(`${start}T00:00:00Z`);d.toISOString().slice(0,10)<=end;d.setUTCDate(d.getUTCDate()+1))series.set(d.toISOString().slice(0,10),emptyDailyNumbers());

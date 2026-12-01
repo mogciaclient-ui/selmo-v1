@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import { PostalAddressFields } from "./postal-address-fields";
 import { LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createCustomerBranch, createCustomerContact, type RelatedCustomerState } from "@/app/customers/[id]/related-actions";
@@ -15,7 +16,7 @@ export function RelatedRegistrationForm({ kind, customerId, externalId, completi
     <input type="hidden" name="customerId" value={customerId}/><input type="hidden" name="externalId" value={externalId}/>
     {kind === "branch" ? <div className="grid gap-5 sm:grid-cols-2">
       <Field name="name" label="拠点名" required/><Field name="kana" label="拠点名［カナ］"/>
-        <Field name="postalCode" label="郵便番号"/><Field name="prefecture" label="都道府県"/><Field name="address" label="住所"/><Field name="phone" label="電話番号" type="tel"/><Field name="fax" label="FAX" type="tel"/>
+        <PostalAddressFields/><Field name="phone" label="電話番号" type="tel"/><Field name="fax" label="FAX" type="tel"/>
     </div> : <ContactFields/>} 
     <label className="block text-sm font-semibold">備考<textarea name="notes" rows={4} className="mt-2 w-full rounded-xl border border-slate-200 p-3 font-normal outline-none focus:border-amber-500"/></label>
     {state.message && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.message}</p>}

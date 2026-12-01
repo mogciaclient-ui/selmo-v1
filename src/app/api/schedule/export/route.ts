@@ -18,7 +18,7 @@ async function GETHandler(request: NextRequest) {
   try {
     const all = await createSupabaseDashboardRepository(context.db, context, { teamCalendar: true }).findActivitiesBetween(startDate.toISOString(), endDate.toISOString());
     const rows = all.filter(row => (!departmentId || row.departmentId === departmentId) && (!employeeId || row.employeeId === employeeId) && (params.get("selectionProvided") !== "1" || employeeIds.includes(row.employeeId)));
-    const csv = [["日付", "開始", "終了", "顧客名", "エリア", "顧客種別", "状態"], ...rows.map(row => [date(row.startsAt), time(row.startsAt), time(row.endsAt), row.customerName ?? "", String(row.scheduleDetails?.area ?? row.scheduleDetails?.location ?? ""), String(row.scheduleDetails?.customerType ?? ""), completionLabel(row)])].map(row => row.map(cell => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const csv = [["日付", "開始", "終了", "顧客名", "エリア", "顧客種別", "状態"], ...rows.map(row => [date(row.startsAt), row.scheduleDetails?.timeUndecided === true ? "-:--" : time(row.startsAt), row.scheduleDetails?.timeUndecided === true ? "-:--" : time(row.endsAt), row.customerName ?? "", String(row.scheduleDetails?.area ?? row.scheduleDetails?.location ?? ""), String(row.scheduleDetails?.customerType ?? ""), completionLabel(row)])].map(row => row.map(cell => `"${cell.replaceAll('"', '""')}"`).join(",")).join("\r\n");
     return new Response(`\uFEFF${csv}`, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="schedule_${start}_${end}.csv"` } });
   } catch (error) { console.error("[schedule-export] failed", error); return Response.json({ message: "CSVを取得できませんでした。" }, { status: 500 }); }
 }

@@ -2,20 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { formatPostalCode, validPostalCode } from "@/domain/customers/postal-code";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 
+import { corporateTypes } from "@/domain/customers/corporate-types";
 import type { CustomerSearchResult } from "@/domain/customers/types";
 
 export type RegisterCustomerState = { message?: string; success?: boolean; customerExternalId?: string; customer?: CustomerSearchResult };
 
 const text = (max = 500) => z.string().trim().max(max);
 const schema = z.object({
+  corporateType: z.union([z.enum(corporateTypes), z.literal("")]).optional().default(""),
   departmentId: text(36), name: z.string().trim().min(1, "顧客名を入力してください。").max(200), nameKana: text(200), branchName: text(200), branchKana: text(200),
-  postalCode: text(20), prefecture: text(20), address1: text(500),
+  postalCode: text(20).transform(formatPostalCode).refine(validPostalCode, "郵便番号は7桁で入力してください。"), prefecture: text(20), address1: text(500),
 });
 
 const detailKeys = [
-  "corporatePosition", "shortName", "shortNameKana", "representative", "representativeKana", "url", "listing", "capital", "employeesCount", "basicNotes", "customerCategory", "alphaHikari", "alphaDenki",
+  "shortName", "shortNameKana", "representative", "representativeKana", "url", "listing", "capital", "employeesCount", "basicNotes", "customerCategory", "alphaHikari", "alphaDenki",
   "branchAddress2", "branchFax", "branchNotes", "bookmark",
 ] as const;
 
@@ -36,7 +39,7 @@ export async function registerCustomer(_: RegisterCustomerState, formData: FormD
   }
   if (departmentId && context.role !== "organization_admin" && !context.departmentIds.includes(departmentId)) return { message: "この部門を操作する権限がありません。" };
 
-  const details: Record<string, unknown> = { nameKana: input.nameKana, branchName: input.branchName, branchKana: input.branchKana, prefecture: input.prefecture, address1: input.address1 };
+  const details: Record<string, unknown> = { corporateType: input.corporateType, nameKana: input.nameKana, branchName: input.branchName, branchKana: input.branchKana, prefecture: input.prefecture, address1: input.address1 };
   for (const key of detailKeys) details[key] = optional(formData, key);
   details.products = Array.from({ length: 3 }, (_, index) => {
     const prefix = `product${index + 1}`;
@@ -54,7 +57,7 @@ export async function registerCustomer(_: RegisterCustomerState, formData: FormD
     assigned_employee_id: context.employeeId,
     name: input.name || "名称未設定",
     phone: optional(formData, "branchPhone") || null,
-    postal_code: input.postalCode ? input.postalCode.replace("-", "") : null,
+    postal_code: input.postalCode ? input.postalCode : null,
     address: address || null,
     notes: optional(formData, "basicNotes") || null,
     registration_details: details,
