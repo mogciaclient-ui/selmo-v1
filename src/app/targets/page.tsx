@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { AppShell } from "@/components/layout/app-shell";
 import { TargetDialog } from "@/components/targets/target-dialog";
 import { PickupAppointmentActions } from "@/components/dashboard/pickup-appointment-actions";

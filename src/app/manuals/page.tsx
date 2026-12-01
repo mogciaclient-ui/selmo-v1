@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/layout/navigation-link';
 import { redirect } from 'next/navigation';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { AppShell } from '@/components/layout/app-shell';

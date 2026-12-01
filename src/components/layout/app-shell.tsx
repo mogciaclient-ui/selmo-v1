@@ -32,7 +32,7 @@ export async function AppShell({ active, displayName, department, children }: { 
   return <div className="min-h-screen bg-[#f4f6f8] text-[#18212f]">
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-6 px-4 md:px-8">
-        <Link href="/" className="shrink-0 text-2xl font-bold tracking-[-0.04em] text-slate-950">selmo<span className="text-[#f2c94c]">.</span></Link>
+        <Link prefetch={false} href="/" className="shrink-0 text-2xl font-bold tracking-[-0.04em] text-slate-950">selmo<span className="text-[#f2c94c]">.</span></Link>
         <nav className="hidden h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto md:flex">{items.map(({ href, label, icon: Icon }) => <NavigationLink key={href} href={href} className={`flex h-full shrink-0 items-center gap-1.5 border-b-2 px-2 text-xs font-semibold transition lg:px-3 lg:text-sm ${salesActive === href ? "border-[#f2c94c] text-slate-950" : "border-transparent text-slate-500 hover:text-slate-900"}`}><Icon size={16} />{label}</NavigationLink>)}</nav>
         <div className="ml-auto hidden items-center gap-3 sm:flex"><div className="grid size-9 place-items-center rounded-full bg-[#f2c94c] text-xs font-bold text-slate-900">{displayName.slice(0, 2)}</div><div className="hidden lg:block"><p className="text-xs font-semibold">{displayName}</p><p className="text-[10px] text-slate-400">{department ?? "所属未設定"}</p></div><form action={signOut}><button aria-label="ログアウト" title="ログアウト" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><LogOut size={17} /></button></form></div>
       </div>

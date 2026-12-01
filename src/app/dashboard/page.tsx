@@ -51,7 +51,7 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
 
   return <AppShell active="/dashboard" displayName={context.displayName} department={context.departmentName}>
     <div className="px-4 pt-4 md:px-6 lg:px-8"><div className="mx-auto max-w-[1480px]">
-      <Form action="/dashboard" key={`${month}:${departmentId}`} className="flex flex-wrap items-center gap-3">
+      <Form prefetch={false} action="/dashboard" key={`${month}:${departmentId}`} className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#e0e4eb] bg-white px-3 py-2 shadow-[0_1px_2px_rgba(17,24,39,0.04)]">
           <span className="text-[12px] font-black text-[#596273]">{period.start.replaceAll("-", "/")} 〜 {period.end.replaceAll("-", "/")}</span>
           <input type="month" name="month" defaultValue={month} aria-label="集計月（20日締め）" className="h-8 rounded-[9px] border border-[#e4e8ef] bg-[#fcfcfd] px-2 text-[12px] font-black text-[#343b48] outline-none focus:border-[#e0bd4b]" />

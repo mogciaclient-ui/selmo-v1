@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { X } from "lucide-react";
 import { calendarActivityDetailHref } from "@/domain/calendar/activity-detail-link";
 import type { DashboardActivity } from "@/domain/dashboard/types";

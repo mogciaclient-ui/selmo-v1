@@ -19,7 +19,13 @@ try {
   const login = await context.request.post(`${base}/api/auth/session`, { headers: { origin: base }, data: { idToken } }); assert.equal(login.status(), 200); await localCookies();
   const legacy = await context.request.post(`${base}/api/auth/development-role`, { headers: { origin: base }, form: { role: 'legacy_selmo' }, maxRedirects: 0 }); assert.equal(legacy.status(), 303); await localCookies();
   const page = await context.newPage(); const errors = []; page.on('pageerror', error => errors.push(error.message));
+  let idlePrefetches = 0;
+  const countIdle = request => { if (request.headers()['next-router-prefetch'] === '1') idlePrefetches++; };
+  page.on('request', countIdle);
   await page.goto(base + '/customers');
+  await page.waitForTimeout(700);
+  page.off('request', countIdle);
+  assert.equal(idlePrefetches, 0, 'Menus, table details and search forms must not prefetch without user intent');
   await page.getByRole('heading', { name: '顧客リスト', exact: true }).waitFor();
   const expected = await db.from('customers').select('id,name,external_id', { count: 'exact' }).eq('organization_id', user.organization_id).order('updated_at', { ascending: false }).order('id').range(0, 19); assert.ifError(expected.error);
   assert.equal(await page.locator('table tbody tr').count(), expected.data.length);

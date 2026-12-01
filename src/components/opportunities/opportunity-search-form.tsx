@@ -1,6 +1,6 @@
 import Form from "next/form";
 import { Search, X } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 export type OpportunitySearchValues=Record<string,string|string[]|undefined>;
 const products=["ホームテレホン","ビジネスフォン","FAX","複合機","UTM","サーバー","ネットワーク商材","防犯カメラ","コラボ","LED","UPS・SSW・ルーター","その他"];
 const vendors=["局","メディア","日通器","電通","トップ","OAセンター","OA通信","レイズ","オフィス24","その他"];
@@ -8,7 +8,7 @@ const prefs=["北海道","青森県","岩手県","宮城県","秋田県","山形
 export function OpportunitySearchForm({values,members,departments=[]}:{values:OpportunitySearchValues;members:{id:string;name:string}[];departments?:{id:string;name:string}[]}){
  const v=(n:string)=>typeof values[n]==="string"?values[n] as string:""; const vs=(n:string)=>Array.isArray(values[n])?values[n] as string[]:values[n]?[values[n] as string]:[];
  const searched=v("searched")==="1";
- return <Form action="/opportunities" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+ return <Form prefetch={false} action="/opportunities" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
   <input type="hidden" name="searched" value="1"/>
   <details open={searched}>
   <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 marker:content-none hover:bg-slate-50"><span className="font-bold">絞り込み条件を開く</span>{searched&&<span className="text-xs font-semibold text-slate-400">条件を適用中 ▲</span>}</summary>

@@ -4,7 +4,7 @@ import { TimeSelect } from "./time-select";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Bot, BriefcaseBusiness, CalendarDays, Clock3, LoaderCircle, MapPin, Pencil, Trash2, X } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { deleteActivity, type MutateActivityState, updateActivity } from "@/app/activities/actions";
 import type { DashboardActivity } from "@/domain/dashboard/types";
 import { calendarActivityDetailHref } from "@/domain/calendar/activity-detail-link";

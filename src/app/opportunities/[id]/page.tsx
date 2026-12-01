@@ -2,7 +2,7 @@ import { commonLabels, individualLabels, reportRowsFor, hasValue, valueLabels } 
 import { ReportDefinitionGrid as DefinitionGrid } from "@/components/activities/report-definition-grid";
 import { redirect } from "next/navigation";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Bot, Clock3 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";

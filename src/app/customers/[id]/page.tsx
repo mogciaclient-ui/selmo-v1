@@ -3,7 +3,7 @@ import { AddScheduleDialog } from "@/components/activities/add-schedule-dialog";
 import { canActAsSalesRep } from "@/lib/auth/roles";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import { ArrowLeft, BriefcaseBusiness, Building2, ClipboardList, MapPin, Phone, UsersRound } from "lucide-react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { MasterOpportunityDialog } from "@/components/opportunities/master-opportunity-dialog";

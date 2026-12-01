@@ -1,6 +1,6 @@
 import { CONSIDERATION_STATUS } from "@/domain/tasks/rules";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { Download } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { OpportunityCsvDialog } from "@/components/opportunities/opportunity-dialogs";

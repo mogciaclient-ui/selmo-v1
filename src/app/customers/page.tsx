@@ -1,7 +1,7 @@
 import Form from "next/form";
 import { customerListPlan, literalContains } from "@/domain/customers/list-plan";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { Building2, Download, Search, X } from "lucide-react";
 import { CustomerRegistrationDialog } from "@/components/customers/customer-registration-dialog";
 import { CustomerContactDialog, CustomerOpportunityDialog } from "@/components/customers/customer-row-dialogs";
@@ -120,7 +120,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       <CustomerRegistrationDialog departments={departmentOptions}/>
     </div></header>
     <main className="mx-auto max-w-[1500px] p-4 pb-24 md:p-8">
-      <Form action="/customers" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <Form prefetch={false} action="/customers" key={JSON.stringify(values)} className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <input type="hidden" name="searched" value="1"/>
         <details open={searched}>
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 marker:content-none hover:bg-slate-50"><span className="font-bold">絞り込み条件を開く</span>{searched && <span className="text-xs font-semibold text-slate-400">条件を適用中 ▲</span>}</summary>

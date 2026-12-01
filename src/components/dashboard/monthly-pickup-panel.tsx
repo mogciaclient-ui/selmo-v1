@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { addMonthlyPickup, removeMonthlyPickup } from "@/app/pickups/actions";
 import { PickupAppointmentActions } from "@/components/dashboard/pickup-appointment-actions";
 
