@@ -21,15 +21,15 @@ async function pages(dir) {
 const pageMappings = [];
 for (const file of await pages('src/app')) {
   const source = await readFile(file, 'utf8');
-  const active = source.match(/<AppShell\s+active="([^"]+)"/);
+  const active = source.match(/<AppShell\s+active="([^"]*)"/);
   if (!active) continue;
   const path = file.slice('src/app'.length).replace(/\/page.tsx$/, '') || '/';
-  const expected = path.startsWith('/activities/') ? path.endsWith('/checksheet') ? '/checksheets' : '/results' : path === '/' ? '/' : `/${path.split('/')[1]}`;
+  const expected = path.startsWith('/activities/') ? path.endsWith('/checksheet') ? '/checksheets' : path.endsWith('/report') ? '' : '/results' : path === '/' ? '/' : `/${path.split('/')[1]}`;
   assert.equal(active[1], expected, file);
-  assert.equal(menus.filter(menu => menu.match.includes(active[1])).length, 1, `One active menu: ${path}`);
+  assert.equal(menus.filter(menu => menu.match.includes(active[1])).length, active[1] ? 1 : 0, `One active menu: ${path}`);
   pageMappings.push([path, active[1]]);
 }
-console.log(`PASS: ${pageMappings.length} page declarations each map to exactly one correct sidebar item`);
+console.log(`PASS: ${pageMappings.length} page declarations have the expected sidebar selection (activity reports deliberately select none)`);
 const uid = 'glyYq4V5XeS1mNkAFCbfGnu3YeP2';
 const { data: user, error } = await db.from('app_users').select('organization_id').eq('firebase_uid', uid).single(); assert.ifError(error);
 const customToken = await auth.createCustomToken(uid);
@@ -39,6 +39,7 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 try {
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const login = await desktop.request.post(`${base}/api/auth/session`, { headers: { origin: base }, data: { idToken } }); assert.equal(login.status(), 200);
+  if (new URL(base).protocol === 'http:') await desktop.addCookies((await desktop.cookies()).map(cookie => ({ ...cookie, secure: false })));
   const legacy = await desktop.request.post(`${base}/api/auth/development-role`, { headers: { origin: base }, form: { role: 'legacy_selmo' }, maxRedirects: 0 }); assert.equal(legacy.status(), 303);
   const page = await desktop.newPage(); const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto(base + '/dashboard');
@@ -60,13 +61,14 @@ try {
     for (const suffix of ['', '/contacts/new', '/branches/new', '/opportunities/new']) detailPaths.push([`/customers/${id}${suffix}`, '/customers']);
   }
   if (opportunities?.[0]) for (const suffix of ['', '/edit']) detailPaths.push([`/opportunities/${opportunities[0].id}${suffix}`, '/opportunities']);
-  if (activities?.[0]) for (const suffix of ['/report', '/memo']) detailPaths.push([`/activities/${activities[0].id}${suffix}`, '/results']);
+  if (activities?.[0]) for (const suffix of ['/report', '/memo']) detailPaths.push([`/activities/${activities[0].id}${suffix}`, suffix === '/report' ? '' : '/results']);
   const check = activities?.find(row => row.status === 'completed' && ['visit', 'online'].includes(row.activity_type) && (!row.schedule_details?.customerType || row.schedule_details.customerType === '新規'));
   if (check) detailPaths.push([`/activities/${check.id}/checksheet`, '/checksheets']);
   for (const [path, active] of detailPaths) {
     const response = await page.goto(base + path); assert.equal(response.status(), 200);
-    await page.locator('aside').first().locator(`a[href="${active}"][aria-current="page"]`).waitFor();
-    assert.equal(await page.locator('aside').first().locator('a[aria-current="page"]').count(), 1);
+    await page.getByRole('heading').first().waitFor();
+    if (active) await page.locator('aside').first().locator(`a[href="${active}"][aria-current="page"]`).waitFor();
+    assert.equal(await page.locator('aside').first().locator('a[aria-current="page"]').count(), active ? 1 : 0);
   }
   console.log(`PASS desktop: ${detailPaths.length} customer / opportunity / activity detail and registration pages`);
   const mobile = await browser.newContext({ ...devices['iPhone 13'], storageState: await desktop.storageState() });
