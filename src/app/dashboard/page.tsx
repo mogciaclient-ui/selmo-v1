@@ -1,5 +1,5 @@
 import Form from "next/form";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { redirect } from "next/navigation";
 import { BriefcaseBusiness, ChartNoAxesCombined, Handshake, Trophy } from "lucide-react";
 import type { LucideIcon } from "lucide-react";

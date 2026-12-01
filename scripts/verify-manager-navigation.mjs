@@ -9,6 +9,7 @@ const base = process.env.VERIFY_BASE_URL || 'http://127.0.0.1:3000';
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY);
 const auth = getAuth(initializeApp({ credential: cert({ projectId: process.env.FIREBASE_PROJECT_ID, clientEmail: process.env.FIREBASE_CLIENT_EMAIL, privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n') }) }));
 const menus = managerNavGroups('organization_admin').flatMap(group => group.items);
+assert.deepEqual(menus.map(menu => menu.number), menus.map((_, index) => String(index + 1).padStart(2, '0')));
 async function pages(dir) {
   const out = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {

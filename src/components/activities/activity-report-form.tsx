@@ -25,11 +25,12 @@ const salesProcesses: Record<string, string[]> = {
 const statuses = ["提案中", "受注", "失注"];
 const ranks = ["A", "B", "C", "D", "E"];
 
-export function ActivityReportForm(props: Omit<Parameters<typeof ActivityReportEditor>[0], "initialDraft">) {
-  const [snapshot, setSnapshot] = useState<DraftSnapshot | null>(null);
-  const [error, setError] = useState("");
+export function ActivityReportForm(props: Omit<Parameters<typeof ActivityReportEditor>[0], "initialDraft"> & { serverDraft?: DraftSnapshot; initialDraftError?: string }) {
+  const [snapshot, setSnapshot] = useState<DraftSnapshot | null>(() => props.serverDraft ?? null);
+  const [error, setError] = useState(props.initialDraftError ?? "");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (retry === 0 && (props.serverDraft || props.initialDraftError)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setError("下書きの読み込みに時間がかかっています。通信状況を確認して再試行してください。");
@@ -41,7 +42,7 @@ export function ActivityReportForm(props: Omit<Parameters<typeof ActivityReportE
       setSnapshot(body); setError("");
     }).catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "下書きを読み込めませんでした。"); }).finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [props.activityId, retry]);
+  }, [props.activityId, props.serverDraft, props.initialDraftError, retry]);
   if (!snapshot) return <div role="status" className="rounded-lg bg-slate-50 p-4 text-sm">{error || "下書きを確認しています…"}{error && <button type="button" onClick={() => { setError(""); setRetry(value => value + 1); }} className="ml-3 underline">再試行</button>}</div>;
   return <ActivityReportEditor {...props} initialDraft={snapshot}/>;
 }

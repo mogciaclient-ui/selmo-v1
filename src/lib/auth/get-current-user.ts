@@ -1,5 +1,6 @@
 import { isSeqmoAllowed, protectDatabase } from "@/lib/seqmo/server";
 import { canSwitchDevelopmentRole, DEVELOPMENT_ROLE_COOKIE, resolveDevelopmentRole } from "@/lib/auth/development-role";
+import { HYBRID_MANAGER_VIEW_COOKIE, LEGACY_UI_COOKIE, resolveViewMode } from "./view-mode";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import "server-only";
 
@@ -17,7 +18,8 @@ type AppUserRow = {
 };
 
 export const getCurrentUser = cache(async (): Promise<AuthContext | null> => {
-  const session = (await cookies()).get(FIREBASE_SESSION_COOKIE)?.value;
+  const cookieStore = await cookies();
+  const session = cookieStore.get(FIREBASE_SESSION_COOKIE)?.value;
   if (!session) return null;
   let token;
   try { token = await verifyFirebaseSession(session); } catch { return null; }
@@ -31,7 +33,7 @@ export const getCurrentUser = cache(async (): Promise<AuthContext | null> => {
   const departmentRelation = primary?.departments;
   const department = Array.isArray(departmentRelation) ? departmentRelation[0] : departmentRelation;
   const canSwitchRole = canSwitchDevelopmentRole(row.firebase_uid, row.role);
-  const role = resolveDevelopmentRole(row.firebase_uid, row.role, (await cookies()).get(DEVELOPMENT_ROLE_COOKIE)?.value);
+  const role = resolveDevelopmentRole(row.firebase_uid, row.role, cookieStore.get(DEVELOPMENT_ROLE_COOKIE)?.value);
   const departmentIds = canSwitchRole && role !== "organization_admin"
     ? primary ? [primary.department_id] : []
     : row.app_user_departments.map((item) => item.department_id);
@@ -40,7 +42,10 @@ export const getCurrentUser = cache(async (): Promise<AuthContext | null> => {
     : isDepartmentAdmin(role)
       ? `${department?.name ?? "部門"}管理${role === "department_admin_sales_rep" ? "・営業兼務" : ""}`
       : department?.name ?? "営業";
-  const context: AuthContext = { userId: row.id, firebaseUid: row.firebase_uid, organizationId: row.organization_id, employeeId: row.employee_id, email: row.email, displayName: employee?.name ?? row.email, role, canSwitchRole, status: row.status, departmentIds, departmentName: roleLabel, db };
+  const viewMode = role === "department_admin_sales_rep"
+    ? cookieStore.get(HYBRID_MANAGER_VIEW_COOKIE)?.value === row.firebase_uid ? "manager" : "sales"
+    : resolveViewMode(canSwitchRole, row.firebase_uid, cookieStore.get(LEGACY_UI_COOKIE)?.value);
+  const context: AuthContext = { viewMode, userId: row.id, firebaseUid: row.firebase_uid, organizationId: row.organization_id, employeeId: row.employee_id, email: row.email, displayName: employee?.name ?? row.email, role, canSwitchRole, status: row.status, departmentIds, departmentName: roleLabel, db };
   if (!await isSeqmoAllowed(context)) return null;
   return { ...context, db: protectDatabase(context) };
 });

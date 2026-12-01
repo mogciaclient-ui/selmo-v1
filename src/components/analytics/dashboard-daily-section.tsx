@@ -1,5 +1,5 @@
 import { cache } from "react";
-import Link from 'next/link';
+import { NavigationLink as Link } from '@/components/layout/navigation-link';
 import type {AuthContext} from '@/lib/auth/types';
 import {canActAsSalesRep} from '@/lib/auth/roles';
 import {analyticsMembers,analyticsData} from '@/infrastructure/supabase/analytics-repository';

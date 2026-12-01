@@ -1,3 +1,4 @@
+import { loadReportDraft } from '@/lib/activities/load-report-draft';
 import { z } from 'zod';
 import { reportDraftValues } from '@/domain/activities/report-draft';
 import { getCurrentUser } from '@/lib/auth/get-current-user';
@@ -16,9 +17,11 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const scoped = await access(id);
   if (!scoped) return Response.json({ message: 'この活動の下書きを開けません。' }, { status: 403 });
   const { context, activity } = scoped;
-  const { data, error } = await context.db.from('activity_report_drafts').select('payload,revision,updated_at').eq('activity_id', id).eq('organization_id', context.organizationId).eq('employee_id', context.employeeId).maybeSingle();
-  if (error || (data && !reportDraftValues.safeParse(data.payload).success)) return Response.json({ message: '下書きを読み込めませんでした。データベースの更新状況を確認してください。' }, { status: 503 });
-  return Response.json({ draft: data ? { values: data.payload, revision: data.revision, updated_at: data.updated_at } : null, base: activity.updated_at }, { headers: { 'Cache-Control': 'no-store' } });
+  try {
+    return Response.json(await loadReportDraft(context.db, context.organizationId, context.employeeId, id, activity.updated_at), { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return Response.json({ message: '下書きを読み込めませんでした。データベースの更新状況を確認してください。' }, { status: 503 });
+  }
 }
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

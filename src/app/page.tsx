@@ -14,7 +14,7 @@ import { canActAsSalesRep, isDepartmentAdmin } from "@/lib/auth/roles";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import holidayJp from "@holiday-jp/holiday_jp";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { redirect } from "next/navigation";
 import { getViewMode } from "@/lib/auth/get-view-mode";
 import { getDashboardSnapshot } from "@/application/dashboard/get-dashboard-snapshot";

@@ -48,6 +48,8 @@ try {
   const desktop = await browser.newContext({ viewport: { width: 1360, height: 1000 } });
   const login = await desktop.request.post(`${base}/api/auth/session`, { headers: { origin: base }, data: { idToken } }); assert.equal(login.status(), 200);
   const page = await desktop.newPage(); debugPage = page;
+  let initialDraftGets = 0;
+  page.on('request', request => { if (request.method() === 'GET' && /\/api\/activities\/[^/]+\/draft/.test(request.url())) initialDraftGets++; });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   const path = `/activities/${activity}/report`;
   await page.goto(`${base}/activities/${plannedActivity}/report`);
@@ -78,6 +80,7 @@ try {
   assert.equal(await page.locator('[name=axcelLossDetail]').count(), 0);
   await page.getByText(/下書き保存済み/).waitFor();
   await capture(page, '04-next-action-square-controls');
+  assert.equal(initialDraftGets, 0, 'Initial drafts are server-rendered without a second browser request');
   console.log('PASS: revisit inheritance works for saved plans, preserves manual edits, and AXCEL/next-action fields follow status');
   await page.goto(base + path);
   await page.locator('textarea[name=details]').waitFor();
@@ -201,7 +204,9 @@ try {
       phone.waitForResponse(response => response.request().method() === 'POST' && response.url().includes(`/customers/${customer}`)),
       phone.locator('form').filter({ has: phone.locator('[name=corporateType]') }).getByRole('button', { name: '保存', exact: true }).click(),
     ]);
-    await response.finished();
+    assert.equal(response.status(), 200);
+    await phone.getByText('法人区分を保存しました。', { exact: true }).waitFor();
+    await phone.waitForFunction(() => !document.querySelector('[name=corporateType]')?.disabled, null, { timeout: 30000 });
     const savedCustomer = await check(db.from('customers').select('registration_details').eq('id', customer).single());
     assert.equal(savedCustomer.registration_details.corporateType, value, '法人区分は初回だけでなく再変更も保存できる');
   }

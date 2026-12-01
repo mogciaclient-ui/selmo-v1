@@ -6,12 +6,12 @@ export type ManagerNavGroup = { label: string; items: ManagerNavItem[] };
 /** admin（MANAGER CONSOLE）と同じ「番号付き・グループ分け」のメニューに、localhost の機能を割り当てる。 */
 export function managerNavGroups(role: AuthRole): ManagerNavGroup[] {
   const enablement: ManagerNavItem[] = [
-    { href: "/roleplay", label: "ロープレ", number: "10", match: ["/roleplay"] },
-    { href: "/products", label: "商材リスト", number: "11", match: ["/products"] },
-    { href: "/manuals", label: "マニュアル", number: "12", match: ["/manuals"] },
-    { href: "/checksheets", label: "チェックシート", number: "13", match: ["/checksheets"] },
+    { href: "/roleplay", label: "ロープレ", number: "09", match: ["/roleplay"] },
+    { href: "/products", label: "商材リスト", number: "10", match: ["/products"] },
+    { href: "/manuals", label: "マニュアル", number: "11", match: ["/manuals"] },
+    { href: "/checksheets", label: "チェックシート", number: "12", match: ["/checksheets"] },
   ];
-  if (role === "organization_admin") enablement.push({ href: "/users", label: "ユーザー管理", number: "14", match: ["/users"] });
+  if (role === "organization_admin") enablement.push({ href: "/users", label: "ユーザー管理", number: "13", match: ["/users"] });
   return [
     {
       label: "01 — Coaching",
