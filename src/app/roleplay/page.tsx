@@ -1,3 +1,10 @@
+import { notFound } from "next/navigation";
+
+export default function RoleplayPage() {
+  notFound();
+}
+
+/* ロープレ機能は一時非表示。再開時に以下を復元する。
 import { canActAsSalesRep, isDepartmentAdmin } from "@/lib/auth/roles";
 import { AppShell } from "@/components/layout/app-shell";
 import { RoleplayWorkspace } from "@/components/roleplay/roleplay-workspace";
@@ -35,3 +42,5 @@ export default async function RoleplayPage({ searchParams }: { searchParams: Pro
 }
 
 function relation<T>(value: T | T[] | null) { return Array.isArray(value) ? value[0] : value; }
+
+*/

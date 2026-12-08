@@ -53,3 +53,30 @@ button { cursor: pointer; }
 @media (forced-colors: active) {
   .activity-report-form input:is([type="checkbox"], [type="radio"]) { appearance: auto; -webkit-appearance: auto; }
 }
+
+/* Highlight overdue cards with a moving surface light. */
+.calendar-warning-glow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.calendar-warning-glow::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -65%;
+  width: 60%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent, rgb(255 255 255 / 35%), transparent);
+  will-change: transform;
+  animation: calendar-warning-sweep 3s linear infinite;
+}
+@keyframes calendar-warning-sweep {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(280%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-warning-glow::after { display: none; }
+}

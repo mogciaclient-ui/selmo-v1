@@ -1,7 +1,9 @@
 "use server";
 
+import { hasDuplicateSchedule } from "@/infrastructure/supabase/duplicate-schedule";
+import { scheduleDuplicateKey } from "@/domain/schedules/duplicate";
 import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
-import { scheduleReportDefaults } from "@/domain/schedules/rules";
+import { scheduleInputTimes, scheduleCategories, visitTypes, scheduleReportDefaults } from "@/domain/schedules/rules";
 
 import { canActAsSalesRep } from "@/lib/auth/roles";
 
@@ -14,7 +16,6 @@ import { updateSalesActivity } from "@/application/activities/update-sales-activ
 import { createSupabaseSalesActivityRepository } from "@/infrastructure/supabase/sales-activity-repository";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { scheduleSchema } from "@/domain/schedules/schema";
-import { scheduleTypeLabels } from "@/domain/schedules/rules";
 
 const activityFields = {
   departmentId: z.uuid(),
@@ -30,7 +31,7 @@ const activityFields = {
 
 
 
-export type CreateActivityState = { message?: string };
+export type CreateActivityState = { message?: string; duplicateKey?: string };
 export type MutateActivityState = { message?: string; success?: boolean };
 
 const memoSchema = z.object({
@@ -63,16 +64,24 @@ export async function createActivity(_: CreateActivityState, formData: FormData)
     const { data } = await context.db.from("monthly_customer_pickups").select("id").eq("id", input.pickupId).eq("organization_id", context.organizationId).eq("employee_id", context.employeeId).eq("customer_id", input.customerId).maybeSingle();
     if (!data) return { message: "対象のターゲットを確認できませんでした。" };
   }
+  if (!context.departmentIds.includes(input.departmentId)) return { message: "この部門を操作する権限がありません。" };
+  const { startsAt, endsAt } = scheduleInputTimes(input.date, input.startTime, input.endTime);
   try {
+    const duplicateKey = scheduleDuplicateKey(input.customerId, startsAt, input.endTime ? endsAt : "");
+    if (await hasDuplicateSchedule(context.db, context.organizationId, context.employeeId, input.customerId, startsAt, input.endTime ? endsAt : undefined)
+      && formData.get("confirmDuplicate") !== duplicateKey) {
+      return { message: "同じ顧客・担当者・時間の予定がすでにあります。まだ登録していません。", duplicateKey };
+    }
     await createSalesActivity(createSupabaseSalesActivityRepository(context.db, context), {
       departmentId: input.departmentId, customerId: input.customerId || null, newCustomerName: null,
-      title: scheduleTypeLabels[input.activityType], activityType: input.activityType,
-      startsAt: new Date(`${input.date}T${input.startTime}:00+09:00`).toISOString(),
-      endsAt: new Date(`${input.date}T${input.endTime}:00+09:00`).toISOString(),
-      scheduleDetails: { schemaVersion: "2", ...scheduleReportDefaults(input.category, input.activityType), category: input.category, customerType: input.customerType, product: input.product, area: input.area, opportunityId: input.opportunityId, pickupId: input.pickupId },
+      title: `${scheduleCategories[input.category]}・${visitTypes[input.activityType]}`, activityType: "visit",
+      startsAt, endsAt,
+      scheduleDetails: { schemaVersion: "2", ...scheduleReportDefaults(input.category, input.activityType), category: input.category, visitType: input.activityType, endTimeUndecided: !input.endTime, customerType: "", product: input.product, area: input.area, customerContact: input.customerContact, fieldOwner: input.fieldOwner, companionOwner: input.companionOwner, appointmentOwner: input.appointmentOwner, splitOwner: input.splitOwner, informationOwner: input.informationOwner, vehicle: input.vehicle, opportunityId: input.opportunityId, pickupId: input.pickupId },
     });
   } catch (error) { return { message: error instanceof Error ? error.message : "予定を登録できませんでした。" }; }
 
+  revalidatePath("/action-plan");
+  revalidatePath("/");
   redirect("/");
 }
 
@@ -117,6 +126,8 @@ export async function createActivityMemo(_: CreateActivityState, formData: FormD
     result: parsed.data.details,
   });
   if (error) return { message: "活動メモを登録できませんでした。" };
+  revalidatePath("/action-plan");
+  revalidatePath("/");
   redirect("/");
 }
 
@@ -139,12 +150,13 @@ export async function updateActivity(_: MutateActivityState, formData: FormData)
   }
   try {
     await updateSalesActivity(createSupabaseSalesActivityRepository(context.db, context), {
-      id: id.data, title: scheduleTypeLabels[input.activityType], activityType: input.activityType,
-      startsAt: new Date(`${input.date}T${input.startTime}:00+09:00`).toISOString(), endsAt: new Date(`${input.date}T${input.endTime}:00+09:00`).toISOString(),
-      scheduleDetails: { ...(existing.schedule_details ?? {}), timeUndecided: false, ...scheduleReportDefaults(input.category, input.activityType), category: input.category, customerType: input.customerType, area: input.area, product: input.product },
+      id: id.data, title: `${scheduleCategories[input.category]}・${visitTypes[input.activityType]}`, activityType: "visit",
+      ...scheduleInputTimes(input.date, input.startTime, input.endTime),
+      scheduleDetails: { ...(existing.schedule_details ?? {}), timeUndecided: false, ...scheduleReportDefaults(input.category, input.activityType), category: input.category, visitType: input.activityType, endTimeUndecided: !input.endTime, customerType: "", area: input.area, product: input.product, customerContact: input.customerContact, fieldOwner: input.fieldOwner, companionOwner: input.companionOwner, appointmentOwner: input.appointmentOwner, splitOwner: input.splitOwner, informationOwner: input.informationOwner, vehicle: input.vehicle },
     });
   } catch (error) { return { message: error instanceof Error ? error.message : "予定を更新できませんでした。" }; }
 
+  revalidatePath("/action-plan");
   revalidatePath("/targets");
   revalidatePath("/");
   revalidatePath(`/activities/${id.data}/report`);
@@ -167,6 +179,7 @@ export async function deleteActivity(_: MutateActivityState, formData: FormData)
     return { message: error instanceof Error ? error.message : "予定を削除できませんでした。" };
   }
 
+  revalidatePath("/action-plan");
   revalidatePath("/targets");
   revalidatePath("/");
   return { success: true };

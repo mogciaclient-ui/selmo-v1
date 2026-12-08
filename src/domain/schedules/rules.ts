@@ -27,6 +27,30 @@ export function completionLabel(activity: CompletionActivity) {
 }
 
 export function scheduleReportDefaults(category: string, activityType: string) {
+  if (category in scheduleCategories) {
+    const salesType = ["processing", "response", "attendance"].includes(category) ? "IT営業外活動" : "IT営業活動";
+    return { salesType, salesProcess: ({ new: "新規", gup: "", other_product: "他商材", other_stock: "その他ストック" } as Record<string, string>)[category] ?? "" };
+  }
   const salesType = category === "non_sales" ? "IT営業外活動" : category === "accompaniment" ? "IT同行活動" : "IT営業活動";
   return { salesType, salesProcess: category === "non_sales" ? scheduleTypeLabels[activityType] ?? "" : salesType };
+}
+
+export const scheduleCategories = {
+  new: "新規", gup: "GUP", other_product: "他商材", processing: "処理", response: "対応",
+  attendance: "立ち会い", new_user: "新規ユ", other_stock: "他ストック", axcel: "AXCEL",
+} as const;
+export type ScheduleInputCategory = keyof typeof scheduleCategories;
+export const visitTypes = { first: "初訪", revisit: "再訪" } as const;
+export function scheduleCategoryLabel(value: string) {
+  return scheduleCategories[value as ScheduleInputCategory] ?? categoryOptions[value as ScheduleCategory]?.label ?? value;
+}
+export function scheduleInputCategory(details: Record<string, string | boolean> | undefined): ScheduleInputCategory {
+  const category = String(details?.category ?? "");
+  if (category in scheduleCategories) return category as ScheduleInputCategory;
+  return details?.customerType === "GUP" ? "gup" : details?.customerType === "他商材" ? "other_product" : "new";
+}
+export function scheduleInputTimes(date: string, startTime: string, endTime = "") {
+  const startsAt = new Date(`${date}T${startTime}:00+09:00`);
+  const endsAt = endTime ? new Date(`${date}T${endTime}:00+09:00`) : new Date(startsAt.getTime() + 60000);
+  return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
 }

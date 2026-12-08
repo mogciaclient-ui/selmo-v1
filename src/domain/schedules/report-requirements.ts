@@ -1,17 +1,18 @@
 // Business fields shown for each report variant. AI transcript/upload is an optional tool.
 export function requiredReportFields(type: string, status: string, actual = true): string[] {
-  const fields = ["salesType", "salesProcess", "activityStatus", "activityDate", "product", "confidence", "activityOwnerId", "startTime", "endTime"];
+  const fields = ["salesType", "salesProcess", "product", "activityOwnerId", "startTime", "endTime"];
+  if (type !== "IT営業外活動") fields.push("activityStatus");
+  if (type !== "IT営業外活動" && status === "提案中") fields.push("confidence");
   if (actual) fields.push("details");
   const it = type === "IT営業活動";
-  if (["IT営業活動", "CS営業活動", "CS営業外活動", "アルファサポート"].includes(type)) fields.push("customerAttribute");
-  if (status === "受注") fields.push("orderAmount", "orderDate");
-  if (status === "受注" && (it || type === "IT同行活動")) fields.push("orderQuantity");
+  if ((it && status === "提案中") || ["CS営業活動", "CS営業外活動", "アルファサポート"].includes(type)) fields.push("customerAttribute");
+  if (type !== "IT営業外活動" && status === "受注") fields.push("orderAmount", "orderDate");
   if (it && status === "提案中") fields.push("nextVisitDate");
   if (type === "IT同行活動") fields.push("activityLocation", "priority", "commonNotes");
   if (status === "失注" && type === "IT同行活動") fields.push("lossReason");
   if (it) {
-    fields.push("collaborationProposal", "dealChange", "visitCount", "appointmentOwnerId", "fieldOwnerId", "companionOwnerId", "appointmentType", "negotiator", "negotiatorTitle", "dealStage", "vendor", "model", "proposedModel", "currentLeaseCompany", "leaseCompany", "currentLeaseFee", "proposedLeaseFee", "remainingLeasePayments", "pricingSetting");
-    if (status === "提案中") fields.push("nextActionDetails");
+    fields.push("collaborationProposal", "visitCount", "appointmentOwnerId", "fieldOwnerId", "appointmentType", "negotiator", "negotiatorTitle", "dealStage", "vendor", "model", "proposedModel", "currentLeaseCompany", "leaseCompany", "currentLeaseFee", "proposedLeaseFee", "remainingLeasePayments", "pricingSetting");
+    if (status === "提案中") fields.push("nextActionDetails", "dealChange");
     if (status === "受注") fields.push("oaOrderReason");
     if (status === "失注") fields.push("oaLossDetail");
   }

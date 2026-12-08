@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { authRoles, roleLabels } from "@/lib/auth/roles";
 import Link from "next/link";
 import { NavigationLink } from "./navigation-link";
-import { Boxes, BriefcaseBusiness, Building2, ClipboardList, Home, LogOut, MessagesSquare, Target, ChartNoAxesCombined } from "lucide-react";
+import { Boxes, BriefcaseBusiness, Building2, ClipboardList, Home, LogOut, Target, ChartNoAxesCombined } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
 import { getViewMode } from "@/lib/auth/get-view-mode";
 import { LEGACY_UI_LABEL, LEGACY_UI_OPTION } from "@/lib/auth/view-mode";
@@ -12,12 +12,13 @@ import { ManagerShell } from "./manager-shell";
 
 const baseItems = [
   { href: "/", label: "TOP", icon: Home },
+  { href: "/action-plan", label: "行動予定表", icon: ClipboardList },
   { href: "/customers", label: "顧客リスト", icon: Building2 },
   { href: "/opportunities", label: "検討リスト", icon: BriefcaseBusiness },
   { href: "/products", label: "商材リスト", icon: Boxes },
   { href: "/results", label: "打ち漏れ", icon: ClipboardList },
   { href: "/analysis", label: "日報・分析", icon: ChartNoAxesCombined },
-  { href: "/roleplay", label: "ロープレ", icon: MessagesSquare },
+  // { href: "/roleplay", label: "ロープレ", icon: MessagesSquare },
 ];
 
 export async function AppShell({ active, displayName, department, children }: { active: string; displayName: string; department?: string; children: React.ReactNode }) {

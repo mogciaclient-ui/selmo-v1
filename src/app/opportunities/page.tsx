@@ -1,24 +1,25 @@
+import { customerMunicipality } from '@/domain/customers/municipality';
+import { nextActionOverdue } from '@/domain/opportunities/next-action';
+import { getOpportunityNextActions } from '@/infrastructure/supabase/opportunity-next-actions';
+import { tokyoDate } from '@/domain/schedules/rules';
 import { CONSIDERATION_STATUS } from "@/domain/tasks/rules";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { Download } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { OpportunityCsvDialog } from "@/components/opportunities/opportunity-dialogs";
-import { MasterOpportunityDialog } from "@/components/opportunities/master-opportunity-dialog";
 import { OpportunitySearchForm, type OpportunitySearchValues } from "@/components/opportunities/opportunity-search-form";
 import { requireAuth } from "@/lib/auth/require-auth";
-import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
 import { SALES_ROLES } from "@/lib/auth/sales-roles";
 
 type Row = {
   id:string; customer_id:string; department_id:string; name:string; product_name:string|null;
-  stage:string; status:string; confidence:string; priority:string; expected_amount:number;
+  stage:string; status:string; confidence:string; employee_id:string; source_activity_id:string|null;
   expected_close_date:string|null; branch_name:string|null; sales_process:string|null;
-  activity_from:string|null; activity_to:string|null; customers:{name:string}|{name:string}[]|null;
+  activity_from:string|null; activity_to:string|null; customers:{name:string;address:string|null}|{name:string;address:string|null}[]|null;
   employees:{name:string}|{name:string}[]|null;
 };
 const statusLabels:Record<string,string>={open:"△ 検討中",won:"受注",lost:"失注",on_hold:"保留"};
-const priorityLabels:Record<string,string>={high:"高",medium:"中",low:"低"};
 
 export default async function OpportunitiesPage({searchParams}:{searchParams:Promise<OpportunitySearchValues>}){
   const [values,context]=await Promise.all([searchParams,requireAuth()]);
@@ -26,14 +27,14 @@ export default async function OpportunitiesPage({searchParams}:{searchParams:Pro
   const many=(name:string)=>Array.isArray(values[name]) ? values[name] as string[] : values[name] ? [values[name] as string] : [];
 
   let query=context.db.from("opportunities")
-    .select("id,customer_id,department_id,name,product_name,stage,status,confidence,priority,expected_amount,expected_close_date,branch_name,sales_process,activity_from,activity_to,employee_id,customers!inner(name),employees!inner(name)").is("merged_into_id", null)
+    .select("id,customer_id,department_id,name,product_name,stage,status,confidence,expected_close_date,sales_process,activity_from,activity_to,source_activity_id,employee_id,customers!inner(name,address),employees!inner(name)").is("merged_into_id", null)
     .eq("organization_id",context.organizationId).eq("status", CONSIDERATION_STATUS).order("updated_at",{ascending:false});
   if(context.role==="sales_rep") query=query.eq("employee_id",context.employeeId);
   if(isDepartmentAdmin(context.role)) query=query.in("department_id",context.departmentIds);
 
   const textFilters:[string,string][]=[
     ["customers.name",one("customer")],["product_name",one("product")],
-    ["branch_name",one("branch")],["customer_contact",one("customerContact")],["prefecture",one("prefecture")],
+    ["customer_contact",one("customerContact")],["prefecture",one("prefecture")],
     ["address",one("address")],
     ["activity_location",one("activityLocation")],
     ["vendor",one("vendor")],
@@ -55,7 +56,6 @@ export default async function OpportunitiesPage({searchParams}:{searchParams:Pro
   if(products.length) query=query.overlaps("products",products);
   const vendors=many("vendors");
   if(vendors.length) query=query.in("vendor",vendors);
-  query=applyRankFilter(query,"priority",one("priority"),one("priorityOperator"),["high","medium","low"]);
 
   const contractCopies=many("contractCopies");
   if(contractCopies.length===1) query=query.eq("contract_copy",contractCopies[0]==="◎");
@@ -72,48 +72,44 @@ export default async function OpportunitiesPage({searchParams}:{searchParams:Pro
   if(one("activityTo")) query=query.lte("activity_to",one("activityTo"));
 
   const {data,error}=await query;
-  let customerQuery=context.db.from("customers").select("id,name,department_id").eq("organization_id",context.organizationId).order("name").limit(300);
   let departmentQuery=context.db.from("departments").select("id,name").eq("organization_id",context.organizationId).not("name", "ilike", "%axcel%").order("name");
   if(context.role!=="organization_admin"){
-    customerQuery=customerQuery.in("department_id",context.departmentIds);
     departmentQuery=departmentQuery.in("id",context.departmentIds);
   }
-  const [{data:customers},{data:appUsers},{data:departments},productChoices]=await Promise.all([
-    customerQuery,
+  const [{data:appUsers},{data:departments}]=await Promise.all([
     context.db.from("app_users").select("employee_id,employees(name),app_user_departments(department_id)").eq("organization_id",context.organizationId).eq("status","active").in("role", SALES_ROLES),
     departmentQuery,
-    findProductOptions(context.db, context.organizationId),
   ]);
   const members=((appUsers??[]) as unknown as {employee_id:string;employees:{name:string}|{name:string}[]|null;app_user_departments:{department_id:string}[]}[])
     .filter(user=>context.role==="organization_admin"||(context.role==="sales_rep"?user.employee_id===context.employeeId:user.app_user_departments.some(item=>context.departmentIds.includes(item.department_id))))
     .map(user=>({id:user.employee_id,name:Array.isArray(user.employees)?user.employees[0]?.name??"—":user.employees?.name??"—"}));
   const rows=(data??[]) as unknown as Row[];
+  let actionDates=new Map<string,string>();
+  let actionDateError=false;
+  try {actionDates=await getOpportunityNextActions(context.db,context.organizationId,rows);} catch {actionDateError=true;}
+  const today=tokyoDate(new Date());
 
   return <AppShell active="/opportunities" displayName={context.displayName} department={context.departmentName}>
     <header className="border-b border-slate-200 bg-white"><div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-4 px-5 py-6 md:px-8">
-      <div><p className="text-xs font-bold tracking-wide text-amber-800">OPPORTUNITIES</p><h1 className="mt-1 text-2xl font-bold">検討リスト</h1><p className="mt-1 text-sm text-slate-400">△ 検討中（結果待ち）の案件を表示します。受注・失注に変わると、この一覧から外れます。</p></div>
-      <div className="flex w-full flex-wrap gap-2 sm:w-auto"><OpportunityCsvDialog/><MasterOpportunityDialog customers={(customers??[]) as {id:string;name:string}[]} products={productChoices}/></div>
+      <div><p className="text-xs font-bold tracking-wide text-amber-800">案件管理</p><h1 className="mt-1 text-2xl font-bold">検討リスト</h1><p className="mt-1 text-sm text-slate-400">△ 検討中（結果待ち）の案件を表示します。受注・失注に変わると、この一覧から外れます。</p></div>
+      <div className="flex w-full flex-wrap gap-2 sm:w-auto"><OpportunityCsvDialog/></div>
     </div></header>
     <main className="mx-auto max-w-[1500px] p-4 pb-24 md:p-8">
       <OpportunitySearchForm values={values} members={members} departments={(departments??[]) as {id:string;name:string}[]}/>
-      {error?<div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">案件データを取得できませんでした。検索条件を確認してください。</div>:
+      {error||actionDateError?<div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">案件データを取得できませんでした。検索条件を確認してください。</div>:
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5"><h2 className="font-bold">{one("searched")==="1" ? "検索結果" : "検討中の案件一覧"} <span className="text-amber-700">{rows.length}件</span></h2><a href="/api/opportunities/export" className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-slate-600"><Download size={15}/>CSVダウンロード</a></div>
-        <div className="overflow-x-auto overscroll-x-contain"><table className="w-full min-w-[920px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">顧客名</th><th className="px-4 py-3">拠点名</th><th className="px-4 py-3">商材名</th><th className="px-4 py-3">営業担当</th><th className="px-4 py-3">最終活動日</th><th className="px-4 py-3">ステータス</th><th className="px-4 py-3">優先順位</th><th className="px-4 py-3 text-right">見込金額</th><th className="px-4 py-3 text-right">操作</th></tr></thead>
-          <tbody>{rows.length?rows.map(row=>{const customer=first(row.customers);const employee=first(row.employees);return <tr key={row.id} className="border-t border-slate-100 hover:bg-amber-50/40">
-            <td className="px-4 py-3 font-semibold">{customer?.name??"—"}</td><td className="px-4 py-3 text-slate-500">{row.branch_name??"—"}</td><td className="px-4 py-3">{row.product_name??"—"}</td><td className="px-4 py-3">{employee?.name??"—"}</td><td className="px-4 py-3">{row.activity_to??row.activity_from??"—"}</td><td className="px-4 py-3"><Badge>{statusLabels[row.status]??row.status}</Badge></td><td className="px-4 py-3">{priorityLabels[row.priority]??row.priority}</td><td className="px-4 py-3 text-right font-semibold">{Number(row.expected_amount).toLocaleString("ja-JP")}円</td><td className="px-4 py-3 text-right"><Link href={"/opportunities/"+row.id} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:border-amber-400 hover:bg-white">詳細情報</Link></td>
-          </tr>}):<tr><td colSpan={9} className="py-20 text-center text-slate-400">条件に一致する案件はありません</td></tr>}</tbody>
+        <div className="overflow-x-auto overscroll-x-contain"><table className="w-full min-w-[840px] text-left text-sm">
+          <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="px-4 py-3">顧客名</th><th className="px-4 py-3">エリア</th><th className="px-4 py-3">商材名</th><th className="px-4 py-3">営業担当</th><th className="px-4 py-3">最終活動日</th><th className="px-4 py-3">ステータス</th><th className="px-4 py-3">次回アクション日</th></tr></thead>
+          <tbody>{rows.length?rows.map(row=>{const customer=first(row.customers);const employee=first(row.employees);const nextAction=actionDates.get(row.id);const overdue=nextActionOverdue(nextAction,today);return <tr key={row.id} className="border-t border-slate-100 hover:bg-amber-50/40">
+            <td className="px-4 py-3 font-semibold"><Link href={"/opportunities/"+row.id} className="text-amber-900 underline decoration-amber-200 underline-offset-4">{customer?.name??"—"}</Link></td><td className="px-4 py-3 text-slate-500">{customerMunicipality(customer?.address)||"—"}</td><td className="px-4 py-3">{row.product_name??"—"}</td><td className="px-4 py-3">{employee?.name??"—"}</td><td className="px-4 py-3">{row.activity_to??row.activity_from??"—"}</td><td className="px-4 py-3"><Badge>{statusLabels[row.status]??row.status}</Badge></td><td className="px-4 py-3"><span className={overdue ? "calendar-warning-glow inline-flex flex-col rounded-none border border-red-800 bg-red-700 px-2 py-1 font-bold text-white" : "font-semibold"}>{nextAction??"—"}{overdue&&<span className="text-[10px]">対応期限超過</span>}</span></td>
+          </tr>}):<tr><td colSpan={7} className="py-20 text-center text-slate-400">条件に一致する案件はありません</td></tr>}</tbody>
         </table></div>
       </section>}
     </main>
   </AppShell>;
 }
 
-function applyRankFilter<T extends {in:(column:string,values:string[])=>T}>(query:T,column:string,value:string,operator:string,order:string[]){
-  if(!value)return query; const index=order.indexOf(value); if(index<0)return query;
-  return query.in(column,operator==="gte"?order.slice(0,index+1):order.slice(index));
-}
 function first<T>(value:T|T[]|null){return Array.isArray(value)?value[0]:value;}
 function Badge({children}:{children:React.ReactNode}){return <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800">{children}</span>;}
 function safe(value:string){return value.replace(/[^\p{L}\p{N}\sー-]/gu,"");}

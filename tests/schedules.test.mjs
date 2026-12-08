@@ -4,7 +4,7 @@ import { defaultScheduleType, validScheduleType, isMissingResult, completionLabe
 import { scheduleSchema } from "../src/domain/schedules/schema.ts";
 import { missingReportFields, requiredReportFields } from "../src/domain/schedules/report-requirements.ts";
 
-const base = { departmentId: "22222222-2222-4222-8222-222222222221", customerId: "", date: "2026-11-04", startTime: "10:00", endTime: "11:00", category: "sales", activityType: "visit", customerType: "GUP", product: "UTM", area: "久留米" };
+const base = { departmentId: "22222222-2222-4222-8222-222222222221", customerId: "", date: "2026-11-04", startTime: "10:00", endTime: "11:00", category: "gup", activityType: "first", product: "UTM", area: "久留米" };
 test("カテゴリー別の初期値・選択肢を検証する", () => {
   assert.equal(defaultScheduleType("sales"), "visit");
   assert.equal(defaultScheduleType("accompaniment"), "visit");
@@ -15,7 +15,7 @@ test("カテゴリー別の初期値・選択肢を検証する", () => {
   }
   for (const type of ["telephone", "other", ""]) assert.equal(scheduleSchema.safeParse({ ...base, activityType: type }).success, false);
   assert.equal(scheduleSchema.safeParse(base).success, true);
-  assert.equal(scheduleSchema.safeParse({ ...base, category: "non_sales", activityType: "survey" }).success, true);
+  assert.equal(scheduleSchema.safeParse({ ...base, category: "processing", activityType: "revisit" }).success, true);
 });
 test("一日内の正しい時刻と有効な日付だけを受け付ける", () => {
   for (const patch of [{ endTime: "09:59" }, { endTime: "10:00" }, { startTime: "25:00" }, { date: "2026-02-30" }]) assert.equal(scheduleSchema.safeParse({ ...base, ...patch }).success, false);
@@ -48,4 +48,22 @@ test("各結果フォームのすべての表示項目をサーバーでも必�
       }
     }
   }
+});
+
+test('終了時刻と顧客種別なしで予定と追加項目を保存できる', () => {
+  const withoutEnd = { ...base };
+  delete withoutEnd.endTime;
+  const parsed = scheduleSchema.parse({ ...withoutEnd, customerContact:'客先',fieldOwner:'担当',companionOwner:'同行',appointmentOwner:'アポ',splitOwner:'折半',informationOwner:'情報',vehicle:'車両' });
+  assert.equal(parsed.endTime,'');
+  assert.equal(parsed.customerContact,'客先');
+  assert.equal(parsed.vehicle,'車両');
+  assert(!('customerType' in parsed));
+});
+test('カテゴリ9種と初訪・再訪だけを受け付け、旧入力には日本語で案内する', () => {
+  for(const category of ['new','gup','other_product','processing','response','attendance','new_user','other_stock','axcel']) {
+    for(const activityType of ['first','revisit']) assert(scheduleSchema.safeParse({...base,category,activityType}).success);
+  }
+  const invalid = scheduleSchema.safeParse({...base,category:'sales'});
+  assert.equal(invalid.success,false);
+  assert.equal(invalid.error.issues[0].message,'カテゴリを選び直してください。');
 });

@@ -1,6 +1,7 @@
 "use server";
 
 import { isSeqmoAllowed } from "@/lib/seqmo/server";
+import { salesProcesses, companionExtras } from "@/domain/activities/report-options";
 import { axcelOrderReasons, axcelLossDetails } from "@/domain/activities/axcel-reasons";
 import { optionalReportNumber } from "@/domain/activities/optional-number";
 import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
@@ -22,10 +23,10 @@ const text = (max = 500) => z.string().trim().max(max);
 const optionalText = (max = 500) => text(max).optional().default("");
 const reportSchema = z.object({
   id: z.uuid(), activityOwnerId: z.uuid(), registrationType: z.enum(["actual", "planned"]), salesType: text(100), salesProcess: text(100),
-  activityStatus: text(100), activityDate: z.iso.date(), product: text(200), customerContact: optionalText(200),
+  activityStatus: optionalText(100), activityDate: optionalText(10), product: text(200), customerContact: optionalText(200),
   axcelOrderReason: z.union([z.enum(axcelOrderReasons), z.literal("")]).optional(),
   axcelLossDetail: z.union([z.enum(axcelLossDetails), z.literal("")]).optional(),
-  confidence: text(100), collaborationProposal: optionalText(100), dealChange: optionalText(100),
+  confidence: optionalText(100), collaborationProposal: optionalText(100), dealChange: optionalText(100),
   customerAttribute: optionalText(200),
   startTime: text(5), endTime: text(5), details: optionalText(5000), visitCount: optionalText(100),
   appointmentType: optionalText(200), negotiator: optionalText(200), negotiatorTitle: optionalText(200), dealStage: optionalText(100), vendor: optionalText(200),
@@ -44,26 +45,33 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const parsed = reportSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "入力内容を確認してください。" };
   const input = parsed.data;
+  if (input.salesType === "IT営業外活動") input.activityStatus = "";
+  if (input.activityStatus !== "提案中") input.confidence = "";
+  if (input.salesType !== "IT営業活動" || input.activityStatus !== "提案中") {
+    input.dealChange = "";
+    input.customerAttribute = "";
+  }
   const missingFields = missingReportFields(formData, input.salesType, input.activityStatus, input.registrationType === "actual");
-  if (missingFields.length) return { message: "活動詳細の表示項目はすべて必須です。該当しない項目も「該当なし」を選択・入力してください。" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.activityDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.endTime)) return { message: "活動日時を確認してください。" };
+  if (missingFields.length) return { message: "活動詳細の必須項目を入力してください。" };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.endTime)) return { message: "活動日時を確認してください。" };
 
-  const processBySalesType: Record<string, string[]> = { "IT営業活動": ["IT営業活動"], "IT営業外活動": ["書類不備", "工事立会", "工事立ち会い", "下見", "納品", "フォロー"], "IT同行活動": ["IT同行活動"], "CS営業活動": ["CS営業活動"], "CS営業外活動": ["CS営業外活動"], "アルファサポート": ["アルファサポート"] };
-  if (!processBySalesType[input.salesType]?.includes(input.salesProcess)) return { message: "営業タイプと営業プロセスの組み合わせを確認してください。" };
-  if (!["提案中", "受注", "失注"].includes(input.activityStatus)) return { message: "ステータスを確認してください。" };
+  if (!salesProcesses[input.salesType]?.includes(input.salesProcess)) return { message: "営業タイプと営業プロセスの組み合わせを確認してください。" };
+  if (input.salesType !== "IT営業外活動" && !["提案中", "受注", "失注"].includes(input.activityStatus)) return { message: "ステータスを確認してください。" };
   const value = (name: string) => String(formData.get(name) ?? "").trim();
   const list = (name: string) => formData.getAll(name).flatMap((item) => String(item).split(/[、,]/)).map((item) => item.trim()).filter(Boolean);
   const missing = (fields: Array<[string, string]>) => fields.find(([name]) => !value(name));
-  const requiredCommon: Array<[string, string]> = [["activityDate", "活動日"], ["product", "商材"], ["confidence", "確度"], ["startTime", "活動開始時間"], ["endTime", "活動終了時間"]];
+  const requiredCommon: Array<[string, string]> = [["product", "商材"], ["startTime", "活動開始時間"], ["endTime", "活動終了時間"]];
+  if (input.activityStatus === "提案中") requiredCommon.push(["confidence", "確度"]);
   if (input.activityStatus === "受注") requiredCommon.push(["orderAmount", "受注額"], ["orderDate", "受注日"]);
-  if (input.salesType === "IT営業活動" && input.activityStatus === "提案中") requiredCommon.push(["nextVisitDate", "次回訪問予定日"], ["nextActionDetails", "次回アクション内容"]);
+  if (input.salesType === "IT営業活動" && input.activityStatus === "提案中") requiredCommon.push(["nextVisitDate", "次回アクション日"], ["nextActionDetails", "次回アクション内容"]);
   if (["IT営業外活動", "IT同行活動", "CS営業活動", "CS営業外活動"].includes(input.salesType)) requiredCommon.push(["stayMinutes", "滞在時間"]);
   const missingField = missing(requiredCommon);
   if (missingField) return { message: `${missingField[1]}を入力してください。` };
-  let activityQuery = context.db.from("activities").select("id,updated_at,department_id,employee_id,customer_id,title,schedule_details,common_report").eq("id", input.id).eq("organization_id", context.organizationId);
+  let activityQuery = context.db.from("activities").select("id,updated_at,department_id,employee_id,customer_id,title,starts_at,schedule_details,common_report").eq("id", input.id).eq("organization_id", context.organizationId);
   activityQuery = activityQuery.eq("employee_id", context.employeeId);
   const { data: activity, error: lookupError } = await activityQuery.maybeSingle();
   if (lookupError || !activity) return { message: "この活動を登録する権限がありません。" };
+  input.activityDate = new Date(activity.starts_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
   if (formData.has("draftBase")) {
     const { data: draft, error: draftError } = await context.db.from("activity_report_drafts").select("revision")
       .eq("activity_id", input.id).eq("organization_id", context.organizationId).eq("employee_id", context.employeeId).maybeSingle();
@@ -82,8 +90,10 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const employeeNames = new Map((employeeRows ?? []).map((employee) => [employee.id, employee.name]));
   if (!employeeNames.has(input.activityOwnerId)) return { message: "活動担当者を選び直してください。" };
   if (relatedEmployeeIds.some((id) => !employeeNames.has(id))) return { message: "選択した社内担当者を確認してください。" };
-  const specialNames = new Map([["special:none", "該当なし"], ["special:external", "外部"], ["special:ntt", "NTT"], ["special:manufacturer", "メーカー"]]);
+  const specialNames = new Map<string, string>([["special:none", "該当なし"], ["special:external", "外部"], ["special:ntt", "NTT"], ["special:manufacturer", "メーカー"], ...companionExtras.map(item => [`special:${item.id}`, item.name] as [string, string])]);
   if (assigneeKeys.some((id) => !employeeNames.has(id) && !specialNames.has(id))) return { message: "選択した担当者を確認してください。" };
+  const companion = value("companionOwnerId");
+  if (["special:none", "special:external", "special:ntt"].includes(companion)) return { message: "同行担当を選び直してください。同行者がいない場合は未選択にしてください。" };
   if (input.activityOwnerId !== context.employeeId) return { message: "活動担当者を変更する権限がありません。" };
 
   let startsAt: Date | undefined;
@@ -99,6 +109,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const previousCommon = (activity.common_report ?? {}) as Record<string, unknown>;
   let products: Array<{ name: string; amount: string; quantity: string; main: boolean }> = [];
   try { products = z.array(z.object({ name: z.string().min(1).max(200), amount: z.string().max(20), quantity: z.string().max(20), main: z.boolean() })).max(20).parse(JSON.parse(value("productsJson") || "[]")); } catch { return { message: "商材の入力内容を確認してください。" }; }
+  products = products.map(product => ({ ...product, quantity: "" }));
   if (!products.length || products.filter((product) => product.main).length !== 1 || products.find(product => product.main)?.name !== input.product) return { message: "メイン商材を選択してください。" };
   const masterProducts = await findProductOptions(context.db, context.organizationId).catch(() => null);
   if (!masterProducts) return { message: "商材マスタを取得できませんでした。" };
@@ -107,16 +118,16 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   if (products.some(product => !allowedProducts.has(product.name))) return { message: "商材マスタから有効な商材を選択してください。" };
   const hasNextAction = input.salesType === "IT営業活動" && input.activityStatus === "提案中";
   const showNextActionOnCalendar = hasNextAction && value("showNextActionOnCalendar") === "1";
-  if (hasNextAction && !z.iso.date().safeParse(value("nextVisitDate")).success) return { message: "次回訪問予定日を確認してください。" };
+  if (hasNextAction && !z.iso.date().safeParse(value("nextVisitDate")).success) return { message: "次回アクション日を確認してください。" };
   const common = {
     ...previousCommon,
     registrationType: input.registrationType, salesType: input.salesType, salesProcess: input.salesProcess, activityStatus: input.activityStatus,
-    activityDate: input.activityDate, product: input.product, products,
+    activityDate: input.activityDate, endTime: input.endTime, product: input.product, products,
     confidence: input.confidence, collaborationProposal: input.collaborationProposal,
     dealChange: input.dealChange, contactRoles: list("contactRoles"),
     customerAttribute: input.customerAttribute,
     activityLocation: value("activityLocation"), priority: value("priority"), nextVisitDate: hasNextAction ? value("nextVisitDate") : "", showNextActionOnCalendar,
-    expectedOrderYear: value("expectedOrderYear"), expectedOrderMonth: value("expectedOrderMonth"), orderAmount: value("orderAmount"), orderQuantity: value("orderQuantity"), orderDate: value("orderDate"),
+    expectedOrderYear: value("expectedOrderYear"), expectedOrderMonth: value("expectedOrderMonth"), orderAmount: value("orderAmount"), orderQuantity: "", orderDate: value("orderDate"),
     lossReason: value("lossReason"), holdReason: value("holdReason"), commonNotes: value("commonNotes"), nextActionDetails: hasNextAction ? value("nextActionDetails") : "", followUpVisitDate: "",
     ...(input.axcelOrderReason !== undefined ? { axcelOrderReason: input.axcelOrderReason } : {}),
     ...(input.axcelLossDetail !== undefined ? { axcelLossDetail: input.axcelLossDetail } : {}),
@@ -171,7 +182,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const scheduleDetails = (activity.schedule_details ?? {}) as Record<string, unknown>;
   let syncWarning = "";
   try {
-    const syncedOpportunityId = input.registrationType === "actual" ? await syncOpportunityFromActivity(context.db, {
+    const syncedOpportunityId = input.registrationType === "actual" && input.salesType !== "IT営業外活動" ? await syncOpportunityFromActivity(context.db, {
       organizationId: context.organizationId,
       activityId: input.id,
       departmentId: activity.department_id,
@@ -242,6 +253,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
       }
     }
   }
+  revalidatePath("/action-plan");
   revalidatePath("/targets");
   revalidatePath("/"); revalidatePath("/results"); revalidatePath("/customers"); revalidatePath("/opportunities"); revalidatePath(`/activities/${input.id}/report`);
   revalidatePath("/analysis");

@@ -1,12 +1,13 @@
 "use client";
 
+import { ScheduleAssignmentFields } from "./schedule-assignment-fields";
 import { TimeSelect } from "./time-select";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { CalendarPlus, LoaderCircle, Search, UserPlus, X } from "lucide-react";
 import { createActivity, type CreateActivityState } from "@/app/activities/actions";
 import { CustomerRegistrationDialog } from "@/components/customers/customer-registration-dialog";
-import { categoryOptions, customerTypes, defaultScheduleType, scheduleTypeLabels, type ScheduleCategory } from "@/domain/schedules/rules";
+import { scheduleCategories, visitTypes, type ScheduleInputCategory } from "@/domain/schedules/rules";
 import type { CustomerSearchResult } from "@/domain/customers/types";
 
 type DepartmentOption = { id: string; name: string };
@@ -22,8 +23,10 @@ export function AddScheduleDialog({ departments, defaultDate, trigger = "button"
   const [searching, setSearching] = useState(false);
 
   const formId = useId();
-  const [category, setCategory] = useState<ScheduleCategory>("sales");
-  const [activityType, setActivityType] = useState("visit");
+  const [selectedCategory, setCategory] = useState<ScheduleInputCategory>(defaultCustomerType === "GUP" ? "gup" : defaultCustomerType === "他商材" ? "other_product" : "new");
+  const [selectedVisitType, setActivityType] = useState("first");
+  const category: ScheduleInputCategory = selectedCategory in scheduleCategories ? selectedCategory : "new";
+  const activityType = selectedVisitType in visitTypes ? selectedVisitType : "first";
   const [selectedProduct, setSelectedProduct] = useState(defaultProduct);
   const [products, setProducts] = useState<string[]>([]);
   const [productError, setProductError] = useState("");
@@ -74,10 +77,10 @@ export function AddScheduleDialog({ departments, defaultDate, trigger = "button"
         <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-6 py-5"><h2 id={`${formId}-title`} className="text-lg font-bold">スケジュール登録</h2><button type="button" aria-label="閉じる" onClick={() => dialogRef.current?.close()}><X size={20}/></button></header>
         <div className="space-y-5 p-6">
           <input type="hidden" name="departmentId" value={departmentId}/><input type="hidden" name="opportunityId" value={defaultOpportunity?.id ?? ""}/><input type="hidden" name="pickupId" value={pickupId}/>
-          <div className="grid gap-4 sm:grid-cols-3"><Field label="日付" name="date" type="date" defaultValue={defaultDate} required/><Field label="開始時刻" name="startTime" type="time" defaultValue="10:00" required/><Field label="終了時刻" name="endTime" type="time" defaultValue="11:00" required/></div>
+          <div className="grid gap-4 sm:grid-cols-2"><Field label="日付" name="date" type="date" defaultValue={defaultDate} required/><Field label="開始時刻" name="startTime" type="time" defaultValue="10:00" required/></div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-bold">カテゴリー（必須）<select name="category" required value={category} onChange={event => { const value = event.target.value as ScheduleCategory; setCategory(value); setActivityType(defaultScheduleType(value)); }} className={inputClass}>{Object.entries(categoryOptions).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}</select></label>
-            <label className="text-sm font-bold">活動種別（必須）<select name="activityType" required value={activityType} onChange={event => setActivityType(event.target.value)} className={inputClass}><option value="">選択してください</option>{categoryOptions[category].types.map(type => <option key={type} value={type}>{scheduleTypeLabels[type]}</option>)}</select></label>
+            <label className="text-sm font-bold">カテゴリー（必須）<select name="category" required value={category} onChange={event => { setCategory(event.target.value as ScheduleInputCategory); }} className={inputClass}>{Object.entries(scheduleCategories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="text-sm font-bold">活動種別（必須）<select name="activityType" required value={activityType} onChange={event => setActivityType(event.target.value)} className={inputClass}><option value="">選択してください</option>{Object.entries(visitTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           </div>
           <div><div className="mb-2 flex justify-between"><label htmlFor={`${formId}-customer`} className="text-sm font-bold">顧客名</label>{selectedCustomer && <button type="button" onClick={resetCustomer} className="text-xs text-amber-800">選び直す</button>}</div>
             <input type="hidden" name="customerId" value={selectedCustomer?.id ?? ""}/>
@@ -106,9 +109,12 @@ export function AddScheduleDialog({ departments, defaultDate, trigger = "button"
             {searchError && <p role="alert" className="mt-2 text-sm text-red-600">{searchError}</p>}
             {selectedCustomer && <p className="mt-2 text-sm font-semibold text-emerald-700">選択中：{selectedCustomer.name}</p>}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold">顧客種別<select name="customerType" className={inputClass} defaultValue={defaultCustomerType}><option value="">選択してください</option>{customerTypes.map(type => <option key={type} value={type}>{type === "GUP" ? "GUP（グレードアップ）" : type}</option>)}</select></label><label className="text-sm font-bold">商材<select name="product" value={selectedProduct} onChange={event => setSelectedProduct(event.target.value)} className={inputClass}><option value="">選択してください</option>{products.map(product => <option key={product}>{product}</option>)}</select></label></div>
+          <Field label="客先担当" name="customerContact"/>
+          <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold">商材<select name="product" value={selectedProduct} onChange={event => setSelectedProduct(event.target.value)} className={inputClass}><option value="">選択してください</option>{products.map(product => <option key={product}>{product}</option>)}</select></label></div>
           {productError && <p role="alert" className="text-sm text-red-600">{productError}</p>}<Field label="エリア" name="area"/>
+          <ScheduleAssignmentFields/>
           {state.message && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{state.message}</p>}
+          {state.duplicateKey && <label key={state.duplicateKey} className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950"><input type="checkbox" name="confirmDuplicate" value={state.duplicateKey} className="mt-0.5"/>重複を確認しました。同じ予定を追加で登録する</label>}
         </div>
         <footer className="sticky bottom-0 flex justify-end gap-3 border-t bg-white px-6 py-4"><button type="button" onClick={() => dialogRef.current?.close()} className="rounded-lg border px-4 py-2">キャンセル</button><button disabled={pending || !departmentId || (!selectedCustomer && Boolean(query.trim()))} className="rounded-lg bg-[#f2c94c] px-5 py-2 font-bold disabled:opacity-50">{pending ? "登録中…" : "登録する"}</button></footer>
       </form>}

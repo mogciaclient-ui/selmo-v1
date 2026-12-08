@@ -32,6 +32,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!scoped) return Response.json({ message: 'この活動の下書きを保存できません。' }, { status: 403 });
   const { context } = scoped;
   const { data, error } = await context.db.rpc('save_activity_report_draft', { p_activity: id, p_org: context.organizationId, p_employee: context.employeeId, p_revision: parsed.data.revision, p_base: parsed.data.base, p_values: parsed.data.values });
-  if (error) return Response.json({ message: error.message.includes('draft_conflict') ? '別の画面で更新されています。入力内容をコピーしてから再読み込みしてください。' : '下書きの保存に失敗しました。再試行してください。' }, { status: error.message.includes('draft_conflict') ? 409 : 503 });
+  if (error) return Response.json({ message: error.message.includes('draft_conflict') ? '保存済みの内容と入力中の内容が競合しています。入力内容は画面に保持しています。' : '下書きの保存に失敗しました。再試行してください。' }, { status: error.message.includes('draft_conflict') ? 409 : 503 });
   return Response.json({ revision: data[0].revision, updatedAt: data[0].updated_at });
 }
