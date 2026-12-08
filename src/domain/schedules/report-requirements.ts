@@ -7,12 +7,11 @@ export function requiredReportFields(type: string, status: string, actual = true
   const it = type === "IT営業活動";
   if ((it && status === "提案中") || ["CS営業活動", "CS営業外活動", "アルファサポート"].includes(type)) fields.push("customerAttribute");
   if (type !== "IT営業外活動" && status === "受注") fields.push("orderAmount", "orderDate");
-  if (it && status === "提案中") fields.push("nextVisitDate");
-  if (type === "IT同行活動") fields.push("activityLocation", "priority", "commonNotes");
+  if (["IT営業活動", "IT同行活動"].includes(type) && status === "提案中") fields.push("nextVisitDate", "nextActionDetails");
   if (status === "失注" && type === "IT同行活動") fields.push("lossReason");
   if (it) {
     fields.push("collaborationProposal", "visitCount", "appointmentOwnerId", "fieldOwnerId", "appointmentType", "negotiator", "negotiatorTitle", "dealStage", "vendor", "model", "proposedModel", "currentLeaseCompany", "leaseCompany", "currentLeaseFee", "proposedLeaseFee", "remainingLeasePayments", "pricingSetting");
-    if (status === "提案中") fields.push("nextActionDetails", "dealChange");
+    if (status === "提案中") fields.push("dealChange");
     if (status === "受注") fields.push("oaOrderReason");
     if (status === "失注") fields.push("oaLossDetail");
   }

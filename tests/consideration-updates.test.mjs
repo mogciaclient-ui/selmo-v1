@@ -28,3 +28,8 @@ test('次回アクションの読み込みは組織と対象案件に限定す�
   assert.deepEqual(calls[0],['eq','organization_id','org']);
   assert(calls[1][1].includes('opportunityId.in.(case)'));assert(calls[1][1].includes('id.in.(source)'));
 });
+
+test('同行活動の次回アクション日も紐づく検討案件へ反映する',()=>{
+  const dates=opportunityNextActionDates([opportunity],[activity('escort','2026-12-09',{salesType:'IT同行活動',nextVisitDate:'2026-12-18',showNextActionOnCalendar:false})]);
+  assert.equal(dates.get('case'),'2026-12-18');
+});

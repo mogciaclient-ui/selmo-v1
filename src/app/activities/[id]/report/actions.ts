@@ -63,7 +63,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const requiredCommon: Array<[string, string]> = [["product", "商材"], ["startTime", "活動開始時間"], ["endTime", "活動終了時間"]];
   if (input.activityStatus === "提案中") requiredCommon.push(["confidence", "確度"]);
   if (input.activityStatus === "受注") requiredCommon.push(["orderAmount", "受注額"], ["orderDate", "受注日"]);
-  if (input.salesType === "IT営業活動" && input.activityStatus === "提案中") requiredCommon.push(["nextVisitDate", "次回アクション日"], ["nextActionDetails", "次回アクション内容"]);
+  if (["IT営業活動", "IT同行活動"].includes(input.salesType) && input.activityStatus === "提案中") requiredCommon.push(["nextVisitDate", "次回アクション日"], ["nextActionDetails", "次回アクション内容"]);
   if (["IT営業外活動", "IT同行活動", "CS営業活動", "CS営業外活動"].includes(input.salesType)) requiredCommon.push(["stayMinutes", "滞在時間"]);
   const missingField = missing(requiredCommon);
   if (missingField) return { message: `${missingField[1]}を入力してください。` };
@@ -116,7 +116,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
   const historicalProducts = [previousCommon.product, activity.schedule_details?.product, ...(Array.isArray(previousCommon.products) ? previousCommon.products.map((p: { name?: string }) => p.name) : [])].filter((name): name is string => typeof name === "string" && Boolean(name));
   const allowedProducts = new Set([...masterProducts, ...historicalProducts]);
   if (products.some(product => !allowedProducts.has(product.name))) return { message: "商材マスタから有効な商材を選択してください。" };
-  const hasNextAction = input.salesType === "IT営業活動" && input.activityStatus === "提案中";
+  const hasNextAction = ["IT営業活動", "IT同行活動"].includes(input.salesType) && input.activityStatus === "提案中";
   const showNextActionOnCalendar = hasNextAction && value("showNextActionOnCalendar") === "1";
   if (hasNextAction && !z.iso.date().safeParse(value("nextVisitDate")).success) return { message: "次回アクション日を確認してください。" };
   const common = {
@@ -126,9 +126,9 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
     confidence: input.confidence, collaborationProposal: input.collaborationProposal,
     dealChange: input.dealChange, contactRoles: list("contactRoles"),
     customerAttribute: input.customerAttribute,
-    activityLocation: value("activityLocation"), priority: value("priority"), nextVisitDate: hasNextAction ? value("nextVisitDate") : "", showNextActionOnCalendar,
+    activityLocation: "", priority: "", nextVisitDate: hasNextAction ? value("nextVisitDate") : "", showNextActionOnCalendar,
     expectedOrderYear: value("expectedOrderYear"), expectedOrderMonth: value("expectedOrderMonth"), orderAmount: value("orderAmount"), orderQuantity: "", orderDate: value("orderDate"),
-    lossReason: value("lossReason"), holdReason: value("holdReason"), commonNotes: value("commonNotes"), nextActionDetails: hasNextAction ? value("nextActionDetails") : "", followUpVisitDate: "",
+    lossReason: value("lossReason"), holdReason: value("holdReason"), commonNotes: "", nextActionDetails: hasNextAction ? value("nextActionDetails") : "", followUpVisitDate: "",
     ...(input.axcelOrderReason !== undefined ? { axcelOrderReason: input.axcelOrderReason } : {}),
     ...(input.axcelLossDetail !== undefined ? { axcelLossDetail: input.axcelLossDetail } : {}),
     oaOrderReason: value("oaOrderReason"), oaLossDetail: value("oaLossDetail"),

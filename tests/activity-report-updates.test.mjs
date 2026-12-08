@@ -45,3 +45,14 @@ test("IT活動の削除項目は保存時も要求せず、提案時だけ確度
     assert.deepEqual(options, ["新規", "GUP（AXCEL加入済）", "GUP（AXCEL未加入）", "他商材", "AXCEL加入済", "AXCEL未加入", "その他ストック"]);
   }
 });
+
+test("IT同行の提案は次回アクションを必須にし、旧共通項目を要求しない", () => {
+  const proposal = requiredReportFields("IT同行活動", "提案中");
+  for (const key of ["nextVisitDate", "nextActionDetails"]) {
+    assert(proposal.includes(key));
+    for (const status of ["受注", "失注"]) assert(!requiredReportFields("IT同行活動", status).includes(key));
+  }
+  for (const status of ["提案中", "受注", "失注"]) {
+    for (const key of ["activityLocation", "priority", "commonNotes"]) assert(!requiredReportFields("IT同行活動", status).includes(key));
+  }
+});
