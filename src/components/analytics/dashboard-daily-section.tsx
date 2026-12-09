@@ -36,9 +36,11 @@ export async function DashboardDailySection({context,today,monthValue,calendarQu
   <details className="group border-t border-slate-100">
    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm md:px-6 [&::-webkit-details-marker]:hidden"><span aria-hidden="true" className="text-slate-400 transition-transform group-open:rotate-90">▸</span><span className="font-medium">週別・日別の集計</span><span className="ml-auto text-xs text-slate-500">開く</span></summary>
    <div className="space-y-4 px-4 pb-4 md:px-6">
-    <form className="flex flex-wrap items-center gap-3">{Object.entries(calendarQuery).filter(([k])=>['month','view','week','scope','employeeId','employeeIds','departmentId'].includes(k)).flatMap(([key,value])=>(Array.isArray(value)?value:value?[value]:[]).map(v=><input key={`${key}:${v}`} type="hidden" name={key} value={v}/>))}<label className="text-xs font-bold">集計月度<input name="dailyMonth" type="month" required defaultValue={month} className="ml-2 rounded-lg border px-3 py-2 text-sm font-normal"/></label><button className="rounded-lg bg-[#f2c94c] px-3 py-2 text-sm font-bold">表示</button><span className="text-xs text-slate-500">{period.start}〜{period.end}（21日始まり・20日締め）</span></form>
+    <form className="flex flex-wrap items-center gap-3">{Object.entries(calendarQuery).filter(([k])=>['month','view','week','scope','employeeId','employeeIds','departmentId'].includes(k)).flatMap(([key,value])=>(Array.isArray(value)?value:value?[value]:[]).map(v=><input key={`${key}:${v}`} type="hidden" name={key} value={v}/>))}<label className="text-xs font-bold">集計月度<input name="dailyMonth" type="month" required defaultValue={month} className="ml-2 rounded-lg border px-3 py-2 text-sm font-normal"/></label><button className="rounded-lg bg-[#f2c94c] px-3 py-2 text-sm font-bold">表示</button><span className="text-xs text-slate-500">{dateWithWeekday(period.start)}〜{dateWithWeekday(period.end)}（21日始まり・20日締め）</span></form>
     <DailyDashboardSummary key={month} members={rows} weeks={weeks} days={days} month={month} today={today} canSelect={canSelect}/>
    </div>
   </details>
  </section>;
 }
+
+function dateWithWeekday(date:string){const weekday=new Intl.DateTimeFormat("ja-JP",{weekday:"short",timeZone:"Asia/Tokyo"}).format(new Date(`${date}T00:00:00+09:00`));return `${date}（${weekday}）`;}

@@ -77,8 +77,6 @@ export async function importOpportunitiesCsv(_: OpportunityActionState, formData
       stage: stageValue(row["商談ステージ"]),
       status: statusValue(row["ステータス"]),
       confidence: ["A", "B", "C", "D"].includes(row["確度"]) ? row["確度"] : "B",
-      priority: priorityValue(row["優先度"]),
-      expected_amount: Number((row["見込金額"] ?? "").replaceAll(",", "")) || 0,
       expected_close_date: row["受注予定日"] || null,
       notes: row["備考"] || null,
     };
@@ -107,9 +105,9 @@ export async function deleteOpportunity(formData: FormData) {
 
 export async function updateOpportunity(formData: FormData) {
   const context = await getCurrentUser(); if (!context) return;
-  const parsed = z.object({ id:z.uuid(), name:z.string().trim().min(1).max(200), productName:z.string().trim().max(200), stage:z.enum(["approach","discovery","proposal","closing"]), status:z.enum(["open","won","lost"]), confidence:z.enum(["A","B","C","D"]), priority:z.enum(["high","medium","low"]), expectedAmount:z.coerce.number().min(0), expectedCloseDate:z.union([z.iso.date(),z.literal("")]), notes:z.string().trim().max(5000) }).safeParse(Object.fromEntries(formData));
+  const parsed = z.object({ id:z.uuid(), name:z.string().trim().min(1).max(200), productName:z.string().trim().max(200), stage:z.enum(["approach","discovery","proposal","closing"]), status:z.enum(["open","won","lost"]), confidence:z.enum(["A","B","C","D"]), expectedCloseDate:z.union([z.iso.date(),z.literal("")]), notes:z.string().trim().max(5000) }).safeParse(Object.fromEntries(formData));
   if (!parsed.success) return;
-  let query=context.db.from("opportunities").update({name:parsed.data.name,product_name:parsed.data.productName||null,stage:parsed.data.stage,status:parsed.data.status,confidence:parsed.data.confidence,priority:parsed.data.priority,expected_amount:parsed.data.expectedAmount,expected_close_date:parsed.data.expectedCloseDate||null,notes:parsed.data.notes||null,updated_at:new Date().toISOString()}).eq("organization_id",context.organizationId).eq("id",parsed.data.id);
+  let query=context.db.from("opportunities").update({name:parsed.data.name,product_name:parsed.data.productName||null,stage:parsed.data.stage,status:parsed.data.status,confidence:parsed.data.confidence,expected_close_date:parsed.data.expectedCloseDate||null,notes:parsed.data.notes||null,updated_at:new Date().toISOString()}).eq("organization_id",context.organizationId).eq("id",parsed.data.id);
   if(context.role==="sales_rep")query=query.eq("employee_id",context.employeeId);if(isDepartmentAdmin(context.role))query=query.in("department_id",context.departmentIds);await query;
   revalidatePath("/"); revalidatePath("/opportunities");revalidatePath(`/opportunities/${parsed.data.id}`);redirect(`/opportunities/${parsed.data.id}`);
 }
@@ -117,6 +115,5 @@ export async function updateOpportunity(formData: FormData) {
 function parseCsv(text: string) { const rows: string[][] = []; let row: string[] = [], value = "", quoted = false; for (let i = 0; i < text.length; i++) { const char = text[i]; if (char === '"' && quoted && text[i + 1] === '"') { value += '"'; i++; } else if (char === '"') quoted = !quoted; else if (char === "," && !quoted) { row.push(value); value = ""; } else if ((char === "\n" || char === "\r") && !quoted) { if (char === "\r" && text[i + 1] === "\n") i++; row.push(value); rows.push(row); row = []; value = ""; } else value += char; } if (value || row.length) { row.push(value); rows.push(row); } return rows; }
 function stageValue(value: string) { return ({ アプローチ: "approach", 現状確認: "discovery", 提案: "proposal", クロージング: "closing" } as Record<string,string>)[value] ?? "approach"; }
 function statusValue(value: string) { return ({ 提案: "open", 検討中: "open", 進行中: "open", 受注: "won", 失注: "lost" } as Record<string,string>)[value] ?? "open"; }
-function priorityValue(value: string) { return ({ 高: "high", 中: "medium", 低: "low" } as Record<string,string>)[value] ?? "medium"; }
 function splitList(value: string) { return value.split(/[、,\n]/).map((item) => item.trim()).filter(Boolean); }
 function triState(value: string) { return value === "yes" ? true : value === "no" ? false : null; }
