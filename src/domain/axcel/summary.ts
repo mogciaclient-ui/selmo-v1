@@ -1,5 +1,5 @@
 import {calendarBusinessDays} from './business-calendar.ts';
-import type { ScopeData, Member, Action, Customer, Settings } from './types.ts';
+import type { ScopeData, Member, Action, Customer, Settings, Values } from './types.ts';
 import { diagnosisNames,labelOptions,stepOptions } from './fields.ts';
 import { amount,text,contactOrigin,rollup,tokyoDay,period,contactBand,finance } from './rules.ts';
 export function ratio(a:number,b:number){return b?a/b:null;}
@@ -16,13 +16,21 @@ export function operational(actions:Action[],history:Action[],days:number|null){
  return {planned:actions.length,visited:visited.length,companies:new Set(visited.map(a=>a.customer_id)).size,top:visited.filter(a=>labelAt(history,a).startsWith('プラチナ')).length,remote:count('remote'),decision:count('decision'),homework:count('homework'),next:count('next'),effect:count('effect'),diagnosis:count('diagnosis'),toss:count('toss'),upper:count('upper'),subscription:count('subscription'),travel,stay,travelAverage:ratio(travel,actions.length),stayAverage:ratio(stay,visited.length),visitRate:ratio(visited.length,actions.length),decisionRate:ratio(count('decision'),visited.length),homeworkRate:ratio(count('homework'),visited.length),nextRate:ratio(count('next'),visited.length),plannedPerDay:days?actions.length/days:null,visitedPerDay:days?visited.length/days:null,companiesPerDay:days?new Set(visited.map(a=>a.customer_id)).size/days:null,travelPerDay:days?travel/days:null};
 }
 export const businessDays=calendarBusinessDays;
-export function summary(data:ScopeData,month:string,mode:string,employeeId:string,today:string){
+export type SummaryFilters={status?:string;location?:string};
+export function summaryStatus(value:string|undefined){return value==='all'||value==='解約済み'?value:'契約中';}
+export function matchesCustomerScope(customer:Customer,filters:SummaryFilters){return (!filters.status||filters.status==='all'||customer.profile.c2===filters.status)&&(!filters.location||customer.profile.c7===filters.location);}
+export const financeMetrics=[['stockSales','ストック売上','c43'],['stockGross','ストック粗利','c44'],['baseSales','基本プラン売上','c21'],['baseGross','基本プラン粗利','c22'],['upperSales','上位売上','c33'],['upperGross','上位粗利','c34'],['subscriptionSales','サブスク売上','c41'],['subscriptionGross','サブスク粗利','c42']] as const;
+export type FinanceMetric=typeof financeMetrics[number][0];
+export function financeMetric(value:string|undefined){return financeMetrics.find(([key])=>key===value);}
+export function financialValue(details:Values,metric:FinanceMetric){const field=financeMetrics.find(([key])=>key===metric)![2];return finance(details)[field];}
+export function summary(data:ScopeData,month:string,mode:string,employeeId:string,today:string,filters:SummaryFilters={}){
  const range=period(month,mode,data.settings.fiscal_start_month),days=businessDays(range.from,range.to,data.settings);
  const members=data.members.filter(m=>!employeeId||m.id===employeeId);const memberIds=new Set(members.map(m=>m.id));
- const history=data.history??data.actions,actions=filterPeriod(data.actions.filter(a=>memberIds.has(a.employee_id)),range.from,range.to);
+ const scopedCustomers=data.customers.filter(c=>matchesCustomerScope(c,filters)),ids=new Set(scopedCustomers.map(c=>c.id));
+ const history=data.history??data.actions,actions=filterPeriod(data.actions.filter(a=>memberIds.has(a.employee_id)&&ids.has(a.customer_id)),range.from,range.to);
  const make=(member:Member|null)=>{const rows=member?actions.filter(a=>a.employee_id===member.id):actions;return {id:member?.id??'',name:member?.name??'合計',...operational(rows,history,days.days)};};
  const rows=members.map(make),total=make(null);
- const customerRows=data.customers.filter(c=>memberIds.has(c.employee_id)&&c.profile.c2!=='解約済み').map(c=>({...c,auto:rollup(history.filter(a=>a.customer_id===c.id))}));
+ const customerRows=scopedCustomers.filter(c=>memberIds.has(c.employee_id)&&matchesCustomerScope(c,{status:filters.status??'契約中'})).map(c=>({...c,auto:rollup(history.filter(a=>a.customer_id===c.id))}));
  const customerMetrics=(member:Member)=>{const customers=customerRows.filter(c=>c.employee_id===member.id);const labels=Object.fromEntries([...labelOptions,'未設定'].map(label=>[label,customers.filter(c=>(c.auto.c45||'未設定')===label).length]));const steps=Object.fromEntries([...stepOptions,'未設定'].map(step=>[step,customers.filter(c=>(c.auto.c46||'未設定')===step).length]));
  const bands=Object.fromEntries(['normal','warning','alert','never'].map(b=>[b,customers.filter(c=>contactBand(contactOrigin(c,c.auto),today,data.settings)===b).length]));
  const diagnosis=diagnosisNames.map((_,i)=>customers.filter(c=>c.auto[`c${47+i}` as keyof typeof c.auto]==='実施').length);return {member,customers:customers.length,labels,steps,bands,diagnosis,diagnosisRate:ratio(diagnosis.reduce((s,v)=>s+v,0),customers.length*5)};};
@@ -33,10 +41,11 @@ export function summary(data:ScopeData,month:string,mode:string,employeeId:strin
  const customerTotal={member:{id:'',name:'合計',departmentId:''},customers:allCustomers,labels:mergeCounts('labels'),steps:mergeCounts('steps'),bands:mergeCounts('bands'),diagnosis,diagnosisRate:ratio(diagnosis.reduce((sum,v)=>sum+v,0),allCustomers*5)};
  return {range,days,members,rows,total,actions,customerRows,customerMetrics:customerMetricsRows,customerMetricsWithTotal:[...customerMetricsRows,customerTotal],financeRows};
 }
-export function customerMatches(customer:Customer,actions:Action[],query:Record<string,string>,settings:Settings,today:string){
+export function customerMatches(customer:Customer,actions:Action[],query:Record<string,string|undefined>,settings:Settings,today:string,contract:Values={}){
  const auto=rollup(actions.filter(a=>a.customer_id===customer.id));
  if(query.employeeId&&customer.employee_id!==query.employeeId)return false;
- if(query.status&&customer.profile.c2!==query.status)return false;
+ if(query.status&&query.status!=='all'&&customer.profile.c2!==query.status)return false;
+ const metric=financeMetric(query.finance);if(metric&&financialValue(contract,metric[0])<=0)return false;
  if(query.location&&customer.profile.c7!==query.location)return false;
  if(query.q&&!`${customer.name} ${text(customer.profile.c10)} ${text(customer.profile.c12)}`.toLowerCase().includes(query.q.toLowerCase()))return false;
  if(query.label&&(auto.c45||'未設定')!==query.label)return false;
