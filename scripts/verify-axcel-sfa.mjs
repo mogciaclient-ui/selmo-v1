@@ -23,7 +23,17 @@ try{
  customerId=check(await db.from('axcel_customers').select('id,profile').eq('name',tag).single()).id;
  const financial=check(await db.from('axcel_contracts').select('details').eq('customer_id',customerId).single());assert.equal(financial.details.c24,987654321);
  console.log('PASS customer create: all field groups, owner and separate financial persistence');
- const member=await login(maeda),phone=await pageFor(member,'/axcel/customers/'+customerId);let html=await phone.content();assert(!html.includes('SENSITIVE-'+tag));assert(!html.includes('987654321'));assert(!html.includes('987,654,321'));assert((await phone.locator('main').innerText()).includes('福岡市テスト'));assert.equal(await phone.getByRole('link',{name:'顧客情報を編集',exact:true}).count(),0);
+ if(process.env.VERIFY_DEMO==='1'){
+  const manager=await login(maeda),edit=await pageFor(manager,'/axcel/customers/'+customerId+'?edit=1');
+  assert((await edit.locator('body').innerText()).includes('納品前のデモ運用中です。'));
+  await edit.getByText('契約・売上・粗利',{exact:true}).click();await edit.locator('[name="c35"]').fill('101');
+  await edit.getByRole('button',{name:'保存する',exact:true}).click();await edit.waitForURL(u=>u.pathname==='/axcel/customers/'+customerId&&!u.search);
+  assert.equal(check(await db.from('axcel_contracts').select('details').eq('customer_id',customerId).single()).details.c35,101);
+  const ordinary=await login(hashimoto),newForm=await pageFor(ordinary,'/axcel/customers?new=1');
+  await newForm.locator('[name="c1"]').waitFor();assert.equal(await newForm.locator('[name="c24"]').count(),0);
+  await ordinary.close();await manager.close();console.log('PASS demo external PC: manager edits finance; ordinary AXCEL can input customers without finance edit controls');
+ }
+ const member=await login(maeda,process.env.VERIFY_DEMO==='1'),phone=await pageFor(member,'/axcel/customers/'+customerId);let html=await phone.content();assert(!html.includes('SENSITIVE-'+tag));assert(!html.includes('987654321'));assert(!html.includes('987,654,321'));assert((await phone.locator('main').innerText()).includes('福岡市テスト'));assert.equal(await phone.getByRole('link',{name:'顧客情報を編集',exact:true}).count(),0);
  const csv=await member.request.get(base+'/axcel/export?kind=customers&label=アイアン');const csvText=await csv.text();assert(csvText.includes(tag));assert(!csvText.includes('SENSITIVE-'));assert(!csvText.includes('987654321'));assert(!csvText.includes('プラン'));
  const second=await login(hashimoto);const forbidden=await second.request.get(base+'/axcel/customers/'+customerId);assert(forbidden.status()===404||(await forbidden.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404'));await second.close();
  console.log('PASS outside network: safe customer projection, CSV, query-filter oracle and owner boundary');
