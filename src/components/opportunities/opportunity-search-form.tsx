@@ -1,4 +1,4 @@
-import Form from "next/form";
+import Form from "@/components/workspace-form";
 import { Search, X } from "lucide-react";
 import { NavigationLink as Link } from "@/components/layout/navigation-link";
 export type OpportunitySearchValues=Record<string,string|string[]|undefined>;

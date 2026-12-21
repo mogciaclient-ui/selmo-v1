@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import "server-only";
 
 import { redirect } from "next/navigation";
@@ -11,6 +12,6 @@ export async function requireAuth() {
 
 export async function requireOrganizationAdmin() {
   const context = await requireAuth();
-  if (context.role !== "organization_admin") redirect("/");
+  if (context.role !== "organization_admin") redirect(workspacePath(context.workspace, "/"));
   return context;
 }

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {cert,initializeApp} from 'firebase-admin/app';
+import {getAuth} from 'firebase-admin/auth';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright'),base=process.env.VERIFY_BASE_URL||'http://localhost:3101';
+const auth=getAuth(initializeApp({credential:cert({projectId:process.env.FIREBASE_PROJECT_ID,clientEmail:process.env.FIREBASE_CLIENT_EMAIL,privateKey:process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g,'\n')})}));
+const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE});let failures=0;
+try{for(const[label,uid,path]of [['Sales','Paah9EFuwGXpREJdHwjKzhDOxzB3','/sales/customers'],['AXCEL','YH48hiwZedRZiuMCrUjDvuERRR32','/axcel/summary']]){
+ const c=await browser.newContext({viewport:{width:1440,height:1000},extraHTTPHeaders:{'x-axcel-qa-ip':'192.0.2.5'}}),token=await auth.createCustomToken(uid),r=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token,returnSecureToken:true})}),identity=await r.json();assert(identity.idToken);assert.equal((await c.request.post(base+'/api/auth/session',{headers:{origin:base},data:{idToken:identity.idToken}})).status(),200);await c.addCookies((await c.cookies()).map(cookie=>({...cookie,secure:false})));
+ const attempts=[];await c.route('**/*',route=>{if(route.request().headers()['next-router-prefetch']==='1'){attempts.push(new URL(route.request().url()).pathname);return route.abort();}return route.continue();});
+ const p=await c.newPage(),start=performance.now();await p.goto(base+path);await p.getByRole('heading').first().waitFor();const ready=Math.round(performance.now()-start);await p.waitForTimeout(2000);console.log(JSON.stringify({workspace:label,readyMs:ready,idlePrefetches:attempts.length,uniquePaths:[...new Set(attempts)]}));if(attempts.length){failures++;console.log('FAIL '+label+': loading a page triggers speculative requests without user intent');}else console.log('PASS '+label+': no idle prefetch requests');await c.close();
+}}finally{await browser.close();}if(failures)process.exitCode=1;

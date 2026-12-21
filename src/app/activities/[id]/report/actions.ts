@@ -231,7 +231,7 @@ export async function saveDetailedActivityReport(_: DetailedReportState, formDat
     if (queueError) {
       message = queueError.code === "42P01" ? "活動は保存しました。AI分析用のDB更新を適用してください。" : "活動は保存しましたが、AI分析を開始できませんでした。";
     } else if (input.audioPath) {
-      after(() => processActivityAudio({ organizationId: context.organizationId, activityId: input.id, employeeId: input.activityOwnerId, audioPath: input.audioPath }));
+      after(() => processActivityAudio({ workspace: context.workspace, organizationId: context.organizationId, activityId: input.id, employeeId: input.activityOwnerId, audioPath: input.audioPath }));
       message = "活動を保存しました。音声は自動で分析され、完了後にカレンダーから確認できます。";
     } else {
       try {

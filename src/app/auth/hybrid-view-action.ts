@@ -1,5 +1,7 @@
 "use server";
 
+import { workspacePath } from "@/lib/workspace/paths";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth/require-auth";
@@ -28,5 +30,5 @@ export async function switchHybridView(formData: FormData) {
   } else {
     cookieStore.delete(HYBRID_MANAGER_VIEW_COOKIE);
   }
-  redirect(mode === "manager" ? "/dashboard" : "/");
+  redirect(workspacePath(context.workspace, mode === "manager" ? "/dashboard" : "/"));
 }

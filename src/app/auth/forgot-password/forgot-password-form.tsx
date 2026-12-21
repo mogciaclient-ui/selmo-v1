@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/workspace-link";
 import { useState } from "react";
 import { LoaderCircle, Mail } from "lucide-react";
 import { sendPasswordResetEmail } from "firebase/auth";

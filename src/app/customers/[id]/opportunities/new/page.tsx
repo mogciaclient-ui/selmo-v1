@@ -1,6 +1,6 @@
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import { ArrowLeft, BriefcaseBusiness } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace-link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { BasicOpportunityForm } from "@/components/opportunities/basic-opportunity-form";

@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
 import { FileUp, LoaderCircle, Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/workspace/use-router";
 import { createOpportunity, importOpportunitiesCsv, type OpportunityActionState } from "@/app/opportunities/actions";
 type Customer = { id: string; name: string };
 const initial: OpportunityActionState = {};

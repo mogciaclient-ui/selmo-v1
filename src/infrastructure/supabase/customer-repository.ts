@@ -16,7 +16,7 @@ export function createSupabaseCustomerRepository(client: SupabaseClient, scope: 
     },
     async create(input) {
       assertDepartment(scope, input.departmentId);
-      const { error } = await client.from("customers").insert({ organization_id: scope.organizationId, department_id: input.departmentId, name: input.name, phone: input.phone, address: input.address, notes: input.notes, assigned_employee_id: scope.employeeId });
+      const { error } = await client.from("customers").insert({ organization_id: scope.organizationId, department_id: input.departmentId, name: input.name, phone: input.phone, address: input.address, notes: input.notes, assigned_employee_id: scope.workspace === scope.homeWorkspace ? scope.employeeId : null });
       if (error) throw new Error("顧客を登録できませんでした。", { cause: error });
     },
     async update(input) {

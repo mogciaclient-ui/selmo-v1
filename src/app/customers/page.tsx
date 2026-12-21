@@ -1,4 +1,5 @@
-import Form from "next/form";
+import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
+import Form from "@/components/workspace-form";
 import { customerListPlan, literalContains } from "@/domain/customers/list-plan";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 import { NavigationLink as Link } from "@/components/layout/navigation-link";
@@ -49,7 +50,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const customerResultsPromise = Promise.all(customerQueries);
   let opportunityQuery = context.db.from("opportunities").select("customer_id,branch_name,customer_contact,customer_type,product_name,products,status,sales_type,sales_process,department_id,employee_id").eq("organization_id", context.organizationId).limit(5000);
   let activityQuery = context.db.from("activities").select("customer_id,starts_at,department_id,employee_id").eq("organization_id", context.organizationId).limit(5000);
-  const departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
+  const departmentQuery = departmentOptionQuery(context);
   if (context.role === "sales_rep") {
     opportunityQuery = opportunityQuery.eq("employee_id", context.employeeId);
     activityQuery = activityQuery.eq("employee_id", context.employeeId);

@@ -7,7 +7,7 @@ import { analyticsMembers } from '@/infrastructure/supabase/analytics-repository
 export type AnalysisState = { success?: boolean; message?: string; report?: import('@/domain/analytics/metrics').DailyReport };
 const count = z.coerce.number().int().min(0).max(100000);
 export async function saveDailyReport(_: AnalysisState, form: FormData): Promise<AnalysisState> {
-  const user = await getCurrentUser(); if (!user || !canActAsSalesRep(user.role)) return { message: '個人日報は営業担当本人が入力してください。' };
+  const user = await getCurrentUser(); if (!user || !canActAsSalesRep(user.role)) return { message: user?.workspace === 'axcel' ? '個人日報はAXCEL担当本人が入力してください。' : '個人日報は営業担当本人が入力してください。' };
   const parsed = z.object({ reportDate: z.iso.date(), newCalls: count, newAppointments: count, userCalls: count, userAppointments: count, outsideMinutes: z.coerce.number().int().min(0).max(1440) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { message: '日付、新規・ユーザー別のコール・アポ数、外出時間を確認してください。' };
   const member = (await analyticsMembers(user)).find(m => m.id === user.employeeId); if (!member) return { message: '所属部署を確認してください。' };

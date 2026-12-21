@@ -54,7 +54,7 @@ export async function registerCustomer(_: RegisterCustomerState, formData: FormD
   const { data: customer, error } = await context.db.from("customers").insert({
     organization_id: context.organizationId,
     department_id: departmentId,
-    assigned_employee_id: context.employeeId,
+    assigned_employee_id: context.workspace === context.homeWorkspace ? context.employeeId : null,
     name: input.name || "名称未設定",
     phone: optional(formData, "branchPhone") || null,
     postal_code: input.postalCode ? input.postalCode : null,

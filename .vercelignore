@@ -1,0 +1,12 @@
+# Local credentials and generated development/build artifacts
+.env*
+.git
+.vercel
+.next
+.axcel-next
+node_modules
+*.tsbuildinfo
+next-env.d.ts
+coverage
+supabase/.temp
+supabase/.branches

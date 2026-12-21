@@ -1,3 +1,4 @@
+import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
 import { customerMunicipality } from '@/domain/customers/municipality';
 import { nextActionOverdue } from '@/domain/opportunities/next-action';
 import { getOpportunityNextActions } from '@/infrastructure/supabase/opportunity-next-actions';
@@ -72,7 +73,7 @@ export default async function OpportunitiesPage({searchParams}:{searchParams:Pro
   if(one("activityTo")) query=query.lte("activity_to",one("activityTo"));
 
   const {data,error}=await query;
-  let departmentQuery=context.db.from("departments").select("id,name").eq("organization_id",context.organizationId).not("name", "ilike", "%axcel%").order("name");
+  let departmentQuery=departmentOptionQuery(context);
   if(context.role!=="organization_admin"){
     departmentQuery=departmentQuery.in("id",context.departmentIds);
   }

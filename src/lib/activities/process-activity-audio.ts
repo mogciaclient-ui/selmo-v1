@@ -1,11 +1,12 @@
 import "server-only";
 import { salesManualContext } from "@/lib/activities/sales-manuals";
+import { scopeDatabase } from "@/lib/workspace/database";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analyzeSalesTranscript } from "@/lib/openai/analyze-sales-transcript";
 import { transcribeSalesAudio } from "@/lib/openai/transcribe-sales-audio";
 
-export async function processActivityAudio(input: { organizationId: string; activityId: string; employeeId: string; audioPath: string }) {
-  const db = createAdminClient();
+export async function processActivityAudio(input: { workspace: "sales" | "axcel"; organizationId: string; activityId: string; employeeId: string; audioPath: string }) {
+  const db = scopeDatabase(createAdminClient(input.workspace), input.workspace);
   const match = { organization_id: input.organizationId, activity_id: input.activityId };
   try {
     const [{ data: audio, error: audioError }, { data: voice }, { data: activity }] = await Promise.all([

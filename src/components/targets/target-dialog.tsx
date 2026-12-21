@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/workspace/use-router";
 import { saveTarget } from "@/app/targets/actions";
 import { targetTypes } from "@/domain/targets/rules";
 import { CustomerRegistrationDialog } from "@/components/customers/customer-registration-dialog";

@@ -1,5 +1,7 @@
 "use server";
 
+import { workspacePath } from "@/lib/workspace/paths";
+
 import { hasDuplicateSchedule } from "@/infrastructure/supabase/duplicate-schedule";
 import { scheduleDuplicateKey } from "@/domain/schedules/duplicate";
 import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
@@ -82,7 +84,7 @@ export async function createActivity(_: CreateActivityState, formData: FormData)
 
   revalidatePath("/action-plan");
   revalidatePath("/");
-  redirect("/");
+  redirect(workspacePath(context.workspace, "/"));
 }
 
 export async function createActivityMemo(_: CreateActivityState, formData: FormData): Promise<CreateActivityState> {
@@ -128,7 +130,7 @@ export async function createActivityMemo(_: CreateActivityState, formData: FormD
   if (error) return { message: "活動メモを登録できませんでした。" };
   revalidatePath("/action-plan");
   revalidatePath("/");
-  redirect("/");
+  redirect(workspacePath(context.workspace, "/"));
 }
 
 export async function updateActivity(_: MutateActivityState, formData: FormData): Promise<MutateActivityState> {

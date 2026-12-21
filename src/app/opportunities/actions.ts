@@ -1,5 +1,7 @@
 "use server";
 
+import { workspacePath } from "@/lib/workspace/paths";
+
 import { findProductOptions } from "@/infrastructure/supabase/product-options-repository";
 import { isDepartmentAdmin } from "@/lib/auth/roles";
 
@@ -100,7 +102,7 @@ export async function deleteOpportunity(formData: FormData) {
   if (isDepartmentAdmin(context.role)) query = query.in("department_id", context.departmentIds);
   await query;
   revalidatePath("/"); revalidatePath("/opportunities");
-  redirect("/opportunities");
+  redirect(workspacePath(context.workspace, "/opportunities"));
 }
 
 export async function updateOpportunity(formData: FormData) {
@@ -109,7 +111,7 @@ export async function updateOpportunity(formData: FormData) {
   if (!parsed.success) return;
   let query=context.db.from("opportunities").update({name:parsed.data.name,product_name:parsed.data.productName||null,stage:parsed.data.stage,status:parsed.data.status,confidence:parsed.data.confidence,expected_close_date:parsed.data.expectedCloseDate||null,notes:parsed.data.notes||null,updated_at:new Date().toISOString()}).eq("organization_id",context.organizationId).eq("id",parsed.data.id);
   if(context.role==="sales_rep")query=query.eq("employee_id",context.employeeId);if(isDepartmentAdmin(context.role))query=query.in("department_id",context.departmentIds);await query;
-  revalidatePath("/"); revalidatePath("/opportunities");revalidatePath(`/opportunities/${parsed.data.id}`);redirect(`/opportunities/${parsed.data.id}`);
+  revalidatePath("/"); revalidatePath("/opportunities");revalidatePath(`/opportunities/${parsed.data.id}`);redirect(workspacePath(context.workspace, `/opportunities/${parsed.data.id}`));
 }
 
 function parseCsv(text: string) { const rows: string[][] = []; let row: string[] = [], value = "", quoted = false; for (let i = 0; i < text.length; i++) { const char = text[i]; if (char === '"' && quoted && text[i + 1] === '"') { value += '"'; i++; } else if (char === '"') quoted = !quoted; else if (char === "," && !quoted) { row.push(value); value = ""; } else if ((char === "\n" || char === "\r") && !quoted) { if (char === "\r" && text[i + 1] === "\n") i++; row.push(value); rows.push(row); row = []; value = ""; } else value += char; } if (value || row.length) { row.push(value); rows.push(row); } return rows; }

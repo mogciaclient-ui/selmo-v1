@@ -1,5 +1,7 @@
+import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
+import { workspacePath } from "@/lib/workspace/paths";
 import { hasCalendarStartTime } from '@/domain/calendar/scheduled-time';
-import Form from "next/form";
+import Form from "@/components/workspace-form";
 import { Suspense } from "react";
 import { DashboardDailySection, dashboardDailyData } from "@/components/analytics/dashboard-daily-section";
 import { findConsiderationItems } from "@/infrastructure/supabase/consideration-repository";
@@ -50,8 +52,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const context = await requireAuth();
   // 管理画面（本部・部門管理、管理表示中の部門兼営業）は、トップをダッシュボードにする。カレンダーはクエリ付きで開く。
   const viewMode = await getViewMode(context);
-  if (Object.keys(query).length === 0 && viewMode === "manager") redirect("/dashboard");
-  let departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
+  if (Object.keys(query).length === 0 && viewMode === "manager") redirect(workspacePath(context.workspace, "/dashboard"));
+  let departmentQuery = departmentOptionQuery(context);
   if (context.role !== "organization_admin") departmentQuery = departmentQuery.in("id", context.departmentIds);
   const supplementaryPromise = Promise.all([findPersonalTodos(context), findConsiderationItems(context), findProcessingTasks(context), findProcessingMembers(context)]);
   // The calendar can start loading as soon as its own member list is ready.
@@ -220,9 +222,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <AppShell active="/" displayName={displayName} department={department}>
       <div>
-        <header className="flex h-20 items-center border-b border-slate-200 bg-white px-5 md:px-8 [&>button]:text-xs">
-          <div><p className="text-sm text-slate-400">営業ホーム</p><h1 className="mt-0.5 text-lg font-bold tracking-tight">おはようございます、{displayName}さん</h1></div>
-          <Link href="#today-daily-report" className="ml-auto mr-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">{canActAsSalesRep(context.role) ? "今日の日報" : "日報・行動進捗"}</Link><Link href="/results" className=" mr-3 rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700">打ち漏れリスト</Link>
+        <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-4 md:h-20 md:flex-nowrap md:px-8 md:py-0 [&>button]:text-xs">
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1"><p className="text-sm text-slate-400">{context.workspace === "axcel" ? "AXCELホーム" : "営業ホーム"}</p><h1 className="mt-0.5 break-words text-base font-bold tracking-tight sm:text-lg">おはようございます、{displayName}さん</h1></div>
+          <Link href="#today-daily-report" className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 sm:ml-auto sm:mr-2">{canActAsSalesRep(context.role) ? "今日の日報" : "日報・行動進捗"}</Link><Link href="/results" className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 sm:mr-3">打ち漏れリスト</Link>
           {canActAsSalesRep(context.role) && <AddScheduleDialog departments={departments} defaultDate={todayKey} trigger="button" defaultCustomer={defaultScheduleCustomer} defaultProduct={defaultScheduleProduct} defaultOpportunity={defaultScheduleOpportunity} openOnMount={Boolean(defaultScheduleCustomer)} />}
         </header>
 

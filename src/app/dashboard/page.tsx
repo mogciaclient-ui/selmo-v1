@@ -1,4 +1,6 @@
-import Form from "next/form";
+import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
+import { workspacePath } from "@/lib/workspace/paths";
+import Form from "@/components/workspace-form";
 import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { redirect } from "next/navigation";
 import { BriefcaseBusiness, ChartNoAxesCombined, Handshake, Trophy } from "lucide-react";
@@ -14,12 +16,12 @@ type Query = { month?: string; departmentId?: string };
 
 export default async function ManagerDashboardPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [context, query] = await Promise.all([requireAuth(), searchParams]);
-  if (await getViewMode(context) !== "manager") redirect("/");
+  if (await getViewMode(context) !== "manager") redirect(workspacePath(context.workspace, "/"));
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
   const month = /^20\d{2}-(0[1-9]|1[0-2])$/.test(query.month ?? "") ? query.month! : defaultClosingMonth(today);
   const period = closingPeriod(month);
 
-  let departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
+  let departmentQuery = departmentOptionQuery(context);
   if (context.role !== "organization_admin") departmentQuery = departmentQuery.in("id", context.departmentIds);
   const missingPromise = getMissingActivities(context.db, context);
   void missingPromise.catch(() => {});

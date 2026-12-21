@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, CircleDashed, FileChartColumn, Layers3, UsersRound } from 'lucide-react';
@@ -11,7 +12,7 @@ import { findReportActivities } from '@/infrastructure/supabase/report-repositor
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const [context, query] = await Promise.all([requireAuth(), searchParams]);
-  if (await getViewMode(context) !== 'manager') redirect('/');
+  if (await getViewMode(context) !== 'manager') redirect(workspacePath(context.workspace, '/'));
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
   const period = reportPeriod(query, today);
   const activities = await findReportActivities(context, period.trendStart, period.endExclusive);

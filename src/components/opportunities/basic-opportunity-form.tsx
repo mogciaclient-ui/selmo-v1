@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 import { LoaderCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/workspace/use-router";
 import { createBasicOpportunity, type BasicOpportunityState } from "@/app/customers/[id]/opportunities/new/actions";
 
 const initial: BasicOpportunityState = {};

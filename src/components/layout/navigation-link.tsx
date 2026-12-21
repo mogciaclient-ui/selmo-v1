@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ComponentProps } from 'react';
-import Link, { useLinkStatus } from 'next/link';
+import Link from '@/components/workspace-link';
+import { useLinkStatus } from 'next/link';
 
 // Only fetch destinations on pointer/keyboard intent. Hidden mobile links and
 // off-screen menus must not start parallel server/database work on every page.

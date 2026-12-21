@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { PostalAddressFields } from "./postal-address-fields";
 import { Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/workspace/use-router";
 import { corporateTypes } from "@/domain/customers/corporate-types";
 import type { CustomerSearchResult } from "@/domain/customers/types";
 import { registerCustomer, type RegisterCustomerState } from "@/app/customers/register-action";

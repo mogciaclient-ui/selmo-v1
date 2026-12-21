@@ -3,7 +3,7 @@
 import { useActionState, useEffect } from "react";
 import { PostalAddressFields } from "./postal-address-fields";
 import { LoaderCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/workspace/use-router";
 import { createCustomerBranch, createCustomerContact, type RelatedCustomerState } from "@/app/customers/[id]/related-actions";
 
 const initial: RelatedCustomerState = {};

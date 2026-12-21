@@ -1,3 +1,4 @@
+import {encodeCsv} from '@/lib/csv/encode';
 import { withSeqmoRoute } from "@/lib/seqmo/route";
 import { requireAuth } from "@/lib/auth/require-auth";
 
@@ -35,11 +36,10 @@ async function GETHandler() {
     }
     if (page.length < pageSize) break;
   }
-  const csv = `\uFEFF${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}`;
-  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="customers-${new Date().toISOString().slice(0, 10)}.csv"` } });
+  const csv = encodeCsv([header, ...rows]);
+  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control":"private, no-store", "Content-Disposition": `attachment; filename="customers-${new Date().toISOString().slice(0, 10)}.csv"` } });
 }
 
 function first<T>(value: T | T[] | null) { return Array.isArray(value) ? value[0] : value; }
-function csvCell(value: string | null | undefined) { return `"${(value ?? "").replaceAll('"', '""')}"`; }
 
 export const GET = withSeqmoRoute(GETHandler, "/api/customers/export", "export", false);

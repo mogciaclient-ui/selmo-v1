@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/workspace-link';
 import { notFound } from 'next/navigation';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { canActAsSalesRep } from '@/lib/auth/roles';

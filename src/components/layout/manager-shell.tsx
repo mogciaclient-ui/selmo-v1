@@ -1,6 +1,6 @@
 import { DevelopmentRoleForm } from "./development-role-form";
 import { HybridViewSwitch } from "./hybrid-view-switch";
-import { authRoles, roleLabels } from "@/lib/auth/roles";
+import { authRoles, getRoleLabels } from "@/lib/auth/roles";
 import { LEGACY_UI_LABEL, LEGACY_UI_OPTION } from "@/lib/auth/view-mode";
 import type { AuthContext } from "@/lib/auth/types";
 import { ManagerSidebarContent } from "./manager-sidebar";
@@ -15,7 +15,8 @@ function nowLabel() {
 }
 
 export function ManagerShell({ context, active, displayName, department, children }: { context: AuthContext; active: string; displayName: string; department?: string; children: React.ReactNode }) {
-  const sidebar = <ManagerSidebarContent role={context.role} active={active} displayName={displayName} department={department} />;
+  const roleLabels = getRoleLabels(context.workspace);
+  const sidebar = <ManagerSidebarContent workspace={context.workspace} role={context.role} active={active} displayName={displayName} department={department} />;
   const label = managerPageLabel(context.role, active);
   return <div className="min-h-screen bg-[#f5f5f6] text-[#16140f]" style={managerFont}>
     <div className="mx-auto min-h-screen max-w-[1680px] lg:grid lg:grid-cols-[220px_1fr]">
@@ -31,7 +32,7 @@ export function ManagerShell({ context, active, displayName, department, childre
             </div>
           </div>
         </header>
-        {context.role === "department_admin_sales_rep" && <HybridViewSwitch mode="manager" />}
+        {context.role === "department_admin_sales_rep" && <HybridViewSwitch mode="manager" workspace={context.workspace} />}
         {context.canSwitchRole && <DevelopmentRoleForm buttonClassName="rounded-[9px] border border-[#ead8a8] bg-white px-3 py-1.5 text-[12px] font-black text-[#8a6500] hover:bg-[#fff3cd] disabled:cursor-wait disabled:opacity-60" className="flex flex-wrap items-center gap-2 border-b border-[#f3e3b3] bg-[#fffaf0] px-4 py-2 text-[12px] font-semibold text-[#596273] md:px-6 lg:px-8">
           <label htmlFor="development-role" className="text-[#8a6500]">開発用ロール切り替え</label>
           <select key={context.role} id="development-role" name="role" defaultValue={context.role === "department_admin_sales_rep" ? context.role : LEGACY_UI_OPTION} className="h-8 rounded-[9px] border border-[#e4e8ef] bg-white px-2 text-[12px] font-bold text-[#343b48]">

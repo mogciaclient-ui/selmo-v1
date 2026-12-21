@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import {redirect} from 'next/navigation';
 import {AppShell} from '@/components/layout/app-shell';
 import {requireAuth} from '@/lib/auth/require-auth';
@@ -6,8 +7,8 @@ import {getActionPlan} from '@/infrastructure/supabase/action-plan-repository';
 import {ActionPlanTable} from '@/components/action-plan/action-plan-table';
 export default async function ActionPlanPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const query=await searchParams;
-  if(Object.hasOwn(query,'date')) redirect('/action-plan');
   const context=await requireAuth();
+  if(Object.hasOwn(query,'date')) redirect(workspacePath(context.workspace, '/action-plan'));
   const date=tokyoDate(new Date());
   const result=await getActionPlan(context,date).then(rows=>({rows,error:''})).catch(()=>({rows:[],error:'行動予定表を取得できませんでした。再読み込みしてください。'}));
 

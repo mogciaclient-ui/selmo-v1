@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import { customerMunicipality } from "@/domain/customers/municipality";
 import { getOpportunityNextActions } from "@/infrastructure/supabase/opportunity-next-actions";
 import { nextActionOverdue } from "@/domain/opportunities/next-action";
@@ -27,7 +28,7 @@ export default async function OpportunityDetailPage({ params, searchParams }: { 
   if (isDepartmentAdmin(context.role)) request = request.in("department_id", context.departmentIds);
   const { data } = await request.maybeSingle();
   if (!data) notFound();
-  if (data.merged_into_id) redirect(`/opportunities/${data.merged_into_id}`);
+  if (data.merged_into_id) redirect(workspacePath(context.workspace, `/opportunities/${data.merged_into_id}`));
   const row = data as unknown as Row;
   const customer = first(row.customers);
   const employee = first(row.employees);

@@ -1,3 +1,4 @@
+import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
 import { NavigationLink as Link } from "@/components/layout/navigation-link";
 import { AppShell } from "@/components/layout/app-shell";
 import { TargetDialog } from "@/components/targets/target-dialog";
@@ -16,7 +17,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
   const type = targetTypes.find(value => value === query.type) ?? "";
   const isAdmin = canViewAllTargets(context.role);
   const employeeId = isAdmin && /^[0-9a-f-]{36}$/i.test(query.employeeId ?? "") ? query.employeeId! : "";
-  let departmentQuery = context.db.from("departments").select("id,name").eq("organization_id", context.organizationId).not("name", "ilike", "%axcel%").order("name");
+  let departmentQuery = departmentOptionQuery(context);
   if (context.role !== "organization_admin") departmentQuery = departmentQuery.in("id", context.departmentIds);
   let membersQuery = context.db.from("employees").select("id,name").eq("organization_id", context.organizationId).eq("status", "active").order("name");
   if (context.role !== "organization_admin") membersQuery = membersQuery.in("primary_department_id", context.departmentIds);

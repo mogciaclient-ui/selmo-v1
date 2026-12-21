@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { DEVELOPMENT_ROLE_COOKIE } from "@/lib/auth/development-role";
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   // A browser navigation loads the destination after accepting the role cookies.
   const response = new NextResponse(null, {
     status: 303,
-    headers: { Location: legacy ? "/dashboard" : "/", "Cache-Control": "no-store" },
+    headers: { Location: workspacePath(context.workspace, legacy ? "/dashboard" : "/"), "Cache-Control": "no-store" },
   });
   const options = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" } as const;
   response.cookies.set(DEVELOPMENT_ROLE_COOKIE, `${context.firebaseUid}:${role}`, options);

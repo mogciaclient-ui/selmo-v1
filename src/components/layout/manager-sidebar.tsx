@@ -1,16 +1,18 @@
+import type { Workspace } from "@/lib/workspace/paths";
 import Image from "next/image";
 import { NavigationLink } from "./navigation-link";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { LogOut } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
-import { roleLabels } from "@/lib/auth/roles";
+import { getRoleLabels } from "@/lib/auth/roles";
 import type { AuthRole } from "@/lib/auth/types";
 import { managerNavGroups } from "./manager-nav";
 
 const hasMascot = existsSync(join(process.cwd(), "public", "sels1.png"));
 
-export function ManagerSidebarContent({ role, active, displayName, department }: { role: AuthRole; active: string; displayName: string; department?: string }) {
+export function ManagerSidebarContent({ role, active, displayName, department, workspace = "sales" }: { workspace?: Workspace; role: AuthRole; active: string; displayName: string; department?: string }) {
+  const roleLabels = getRoleLabels(workspace);
   return <>
     <div className="text-[13px] font-semibold tracking-[0.34em] text-[#171717]">selmo<span className="text-[#ffc400]">.</span></div>
     <div className="mt-2 text-[11px] uppercase tracking-[0.24em] text-[#9aa1ad]">manager console</div>

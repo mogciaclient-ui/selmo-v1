@@ -1,4 +1,4 @@
-import Form from "next/form";
+import Form from "@/components/workspace-form";
 import { NavigationLink as Link } from '@/components/layout/navigation-link';
 import { AppShell } from '@/components/layout/app-shell';
 import { requireAuth } from '@/lib/auth/require-auth';

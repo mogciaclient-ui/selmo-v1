@@ -9,7 +9,7 @@ import { canActAsSalesRep, isDepartmentAdmin } from "@/lib/auth/roles";
 import { ArrowLeft, CalendarDays, Clock3, UserRound } from "lucide-react";
 
 export const maxDuration = 300;
-import Link from "next/link";
+import Link from "@/components/workspace-link";
 import { notFound } from "next/navigation";
 // import { ActivityAnalysisDialog } from "@/components/activities/activity-analysis-dialog";
 import { ActivityReportForm } from "@/components/activities/activity-report-form";

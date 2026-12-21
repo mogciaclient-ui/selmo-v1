@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/workspace-link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LoaderCircle, LogIn } from "lucide-react";
 import { FirebaseError } from "firebase/app";

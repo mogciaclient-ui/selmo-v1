@@ -1,3 +1,4 @@
+import { workspacePath } from "@/lib/workspace/paths";
 import { redirect } from "next/navigation";
 import { canManageProducts } from "@/domain/targets/rules";
 import { AppShell } from "@/components/layout/app-shell";
@@ -9,7 +10,7 @@ type ProductRow = { id: string; name: string; name_kana: string | null; model_nu
 
 export default async function ProductsPage() {
   const context = await requireAuth();
-  if (!canManageProducts(context.role)) redirect("/targets");
+  if (!canManageProducts(context.role)) redirect(workspacePath(context.workspace, "/targets"));
   const { data, error } = await context.db.from("products").select("id,name,name_kana,model_number,price,size,weight,capacity,color,manufacturer_name,manufacturer_url,description,notes,action_process,status").eq("organization_id", context.organizationId).order("created_at").limit(1000);
   const databaseRows = (data ?? []) as ProductRow[];
   const rows: Product[] = error?.code === "42P01" || databaseRows.length === 0

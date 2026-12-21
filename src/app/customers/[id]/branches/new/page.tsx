@@ -1,5 +1,5 @@
 import { ArrowLeft, Building2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace-link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { RelatedRegistrationForm } from "@/components/customers/related-registration-form";
