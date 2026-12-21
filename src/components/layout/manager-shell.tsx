@@ -1,3 +1,4 @@
+import {WorkspaceBrand} from "./workspace-header";
 import { DevelopmentRoleForm } from "./development-role-form";
 import { HybridViewSwitch } from "./hybrid-view-switch";
 import { authRoles, getRoleLabels } from "@/lib/auth/roles";
@@ -5,7 +6,6 @@ import { LEGACY_UI_LABEL, LEGACY_UI_OPTION } from "@/lib/auth/view-mode";
 import type { AuthContext } from "@/lib/auth/types";
 import { ManagerSidebarContent } from "./manager-sidebar";
 import { ManagerMobileMenu } from "./manager-mobile-menu";
-import { managerPageLabel } from "./manager-nav";
 
 const managerFont = { fontFamily: 'ui-sans-serif, system-ui, -apple-system, "system-ui", "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif' };
 
@@ -17,15 +17,13 @@ function nowLabel() {
 export function ManagerShell({ context, active, displayName, department, children }: { context: AuthContext; active: string; displayName: string; department?: string; children: React.ReactNode }) {
   const roleLabels = getRoleLabels(context.workspace);
   const sidebar = <ManagerSidebarContent workspace={context.workspace} role={context.role} active={active} displayName={displayName} department={department} />;
-  const label = managerPageLabel(context.role, active);
   return <div className="min-h-screen bg-[#f5f5f6] text-[#16140f]" style={managerFont}>
     <div className="mx-auto min-h-screen max-w-[1680px] lg:grid lg:grid-cols-[220px_1fr]">
       <aside className="always-visible-scrollbar hidden min-h-screen overflow-y-auto border-r border-[#eceef4] bg-white px-4 py-7 lg:block">{sidebar}</aside>
       <div className="min-w-0 bg-[#f5f5f6]">
-        <header className="sticky top-0 z-30 border-b border-[#eceef4] bg-white/92 px-4 py-3 backdrop-blur md:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3">
-            <div className="hidden items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-[#9aa1ad] sm:flex"><span>Selmo</span>{label && <><span className="text-[#d8dde6]">/</span><span className="text-[#171717]">{label}</span></>}</div>
-            <div className="min-w-0 flex-1 sm:hidden"><div className="text-[13px] font-semibold tracking-[0.34em] text-[#171717]">selmo<span className="text-[#ffc400]">.</span></div>{label && <div className="mt-0.5 truncate text-[12px] font-semibold text-[#596273]">{label}</div>}</div>
+        <header data-workspace-header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-6 lg:px-8">
+          <div className="flex min-h-16 items-center justify-between gap-3">
+            <div className="min-w-0"><WorkspaceBrand workspace={context.workspace} canSwitch={context.role==='organization_admin'}/></div>
             <div className="flex shrink-0 items-center gap-3 md:gap-[14px]">
               <span className="hidden rounded-full border border-[#e8ebf0] bg-[#f7f7fa] px-3 py-2 text-[12px] font-semibold text-[#7d8490] sm:inline-flex">{nowLabel()}</span>
               <ManagerMobileMenu>{sidebar}</ManagerMobileMenu>

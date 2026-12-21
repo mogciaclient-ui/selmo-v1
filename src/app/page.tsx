@@ -222,11 +222,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <AppShell active="/" displayName={displayName} department={department}>
       <div>
-        <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-4 md:h-20 md:flex-nowrap md:px-8 md:py-0 [&>button]:text-xs">
-          <div className="w-full min-w-0 sm:w-auto sm:flex-1"><p className="text-sm text-slate-400">{context.workspace === "axcel" ? "AXCELホーム" : "営業ホーム"}</p><h1 className="mt-0.5 break-words text-base font-bold tracking-tight sm:text-lg">おはようございます、{displayName}さん</h1></div>
+        <div className="mx-auto max-w-[1600px] px-4 pt-6 md:px-6 md:pt-8 lg:px-8"><header data-page-title className="flex flex-wrap items-center gap-3 [&>button]:text-xs">
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1"><p className="text-xs font-semibold text-amber-800">{context.workspace === "axcel" ? "AXCELホーム" : "営業ホーム"}</p><h1 className="mt-1 break-words text-xl font-semibold tracking-tight sm:text-2xl">おはようございます、{displayName}さん</h1></div>
           <Link href="#today-daily-report" className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 sm:ml-auto sm:mr-2">{canActAsSalesRep(context.role) ? "今日の日報" : "日報・行動進捗"}</Link><Link href="/results" className="inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700 sm:mr-3">打ち漏れリスト</Link>
           {canActAsSalesRep(context.role) && <AddScheduleDialog departments={departments} defaultDate={todayKey} trigger="button" defaultCustomer={defaultScheduleCustomer} defaultProduct={defaultScheduleProduct} defaultOpportunity={defaultScheduleOpportunity} openOnMount={Boolean(defaultScheduleCustomer)} />}
-        </header>
+        </header></div>
 
         <div className="mx-auto max-w-[1600px] p-4 pb-24 md:p-6 lg:p-8">
           <div>
