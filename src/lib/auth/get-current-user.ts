@@ -7,7 +7,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { workspacePath, resolveWorkspace, type Workspace } from "@/lib/workspace/paths";
-import { workspaceMemberships, type DepartmentMembership } from "@/lib/workspace/membership";
+import { workspaceMemberships, canSwitchWorkspaces, type DepartmentMembership } from "@/lib/workspace/membership";
 import { scopeDatabase } from "@/lib/workspace/database";
 import { cache } from "react";
 import { FIREBASE_SESSION_COOKIE, verifyFirebaseSession } from "@/lib/firebase/auth";
@@ -38,11 +38,13 @@ export const getCurrentUser = cache(async (): Promise<AuthContext | null> => {
   if (homeWorkspace !== "sales" && homeWorkspace !== "axcel") return null;
   // Use the stored role, never a development role override, for boundary access.
   // AXCEL-only manager assignment preserves this user's stored Sales role and memberships.
-  let axcelManager=false;
-  if(requestedWorkspace==='axcel'&&homeWorkspace==='sales'&&row.role!=='organization_admin'){
+  let axcelManagerGrant=false;
+  if(homeWorkspace==='sales'&&row.role!=='organization_admin'){
     const {data:grant,error:grantError}=await db.from('axcel_settings').select('organization_id').eq('organization_id',row.organization_id).eq('workspace','axcel').contains('manager_user_ids',[row.id]).maybeSingle();
-    if(grantError)notFound();axcelManager=Boolean(grant);
+    if(grantError&&requestedWorkspace==='axcel')notFound();
+    axcelManagerGrant=!grantError&&Boolean(grant);
   }
+  const axcelManager=requestedWorkspace==='axcel'&&axcelManagerGrant;
   const workspace = axcelManager?'axcel':resolveWorkspace(homeWorkspace, row.role, requestedWorkspace);
   if (!workspace) notFound();
   const legacyPath = incoming.get("x-selmo-legacy-path");
@@ -72,7 +74,7 @@ export const getCurrentUser = cache(async (): Promise<AuthContext | null> => {
   const viewMode = role === "department_admin_sales_rep"
     ? cookieStore.get(HYBRID_MANAGER_VIEW_COOKIE)?.value === row.firebase_uid ? "manager" : "sales"
     : resolveViewMode(canSwitchRole, row.firebase_uid, cookieStore.get(LEGACY_UI_COOKIE)?.value);
-  const context: AuthContext = { workspace, homeWorkspace, viewMode, userId: row.id, firebaseUid: row.firebase_uid, organizationId: row.organization_id, employeeId: row.employee_id, email: row.email, displayName: employee?.name ?? row.email, role, canSwitchRole, status: row.status, departmentIds, departmentName: roleLabel, db: scopeDatabase(createAdminClient(workspace), workspace) };
+  const context: AuthContext = { workspace, homeWorkspace, viewMode, userId: row.id, firebaseUid: row.firebase_uid, organizationId: row.organization_id, employeeId: row.employee_id, email: row.email, displayName: employee?.name ?? row.email, role, canSwitchRole, canSwitchWorkspace:canSwitchWorkspaces(homeWorkspace,role,axcelManagerGrant), status: row.status, departmentIds, departmentName: roleLabel, db: scopeDatabase(createAdminClient(workspace), workspace) };
   if (!await isSeqmoAllowed(context)) return null;
   return { ...context, db: protectDatabase(context) };
 });

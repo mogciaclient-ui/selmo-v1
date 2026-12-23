@@ -10,3 +10,8 @@ export function workspaceMemberships(memberships: DepartmentMembership[], worksp
     return department?.workspace === workspace;
   });
 }
+
+// Navigation reflects an existing grant; it never creates cross-workspace access.
+export function canSwitchWorkspaces(home:Workspace,role:string,axcelManagerGrant:boolean){
+  return role==='organization_admin'||(home==='sales'&&axcelManagerGrant);
+}

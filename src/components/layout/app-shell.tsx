@@ -36,7 +36,7 @@ export async function AppShell({ active, displayName, department, children }: { 
       : [item, { href: "/targets", label: "ターゲットリスト", icon: Target }]
     : [item]);
   return frame(<div className="min-h-screen bg-[#f4f6f8] text-[#18212f]">
-    <WorkspaceHeader workspace={context?.workspace??'sales'} active={salesActive} items={items} displayName={displayName} description={department??'所属未設定'} canSwitch={context?.role==='organization_admin'}/>
+    <WorkspaceHeader workspace={context?.workspace??'sales'} active={salesActive} items={items} displayName={displayName} description={department??'所属未設定'} canSwitch={context?.canSwitchWorkspace??(context?.role==='organization_admin')} workspaceTabs={context?.canSwitchWorkspace===true&&context.role!=='organization_admin'}/>
     {context?.role === "department_admin_sales_rep" && <HybridViewSwitch mode="sales" workspace={context.workspace} />}
     {context?.canSwitchRole && <DevelopmentRoleForm buttonClassName="rounded bg-slate-900 px-3 py-1.5 font-semibold text-white disabled:cursor-wait disabled:opacity-60" className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs">
       <label htmlFor="development-role" className="font-semibold">開発用ロール切り替え</label>

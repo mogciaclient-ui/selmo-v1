@@ -23,7 +23,7 @@ export function ManagerShell({ context, active, displayName, department, childre
       <div className="min-w-0 bg-[#f5f5f6]">
         <header data-workspace-header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:px-6 lg:px-8">
           <div className="flex min-h-16 items-center justify-between gap-3">
-            <div className="min-w-0"><WorkspaceBrand workspace={context.workspace} canSwitch={context.role==='organization_admin'}/></div>
+            <div className="min-w-0"><WorkspaceBrand workspace={context.workspace} canSwitch={context.canSwitchWorkspace??(context.role==='organization_admin')} showTabs={context.canSwitchWorkspace===true&&context.role!=='organization_admin'}/></div>
             <div className="flex shrink-0 items-center gap-3 md:gap-[14px]">
               <span className="hidden rounded-full border border-[#e8ebf0] bg-[#f7f7fa] px-3 py-2 text-[12px] font-semibold text-[#7d8490] sm:inline-flex">{nowLabel()}</span>
               <ManagerMobileMenu>{sidebar}</ManagerMobileMenu>

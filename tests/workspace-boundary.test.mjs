@@ -100,3 +100,5 @@ test('department pickers retain the existing Sales name exclusion and do not exc
   assert(calls.some(c=>c[0]==='eq'&&c[1]==='organization_id'&&c[2]==='org'));
  }
 });
+
+test('workspace navigation is available to granted Sales managers without admitting AXCEL-only accounts',async()=>{const {canSwitchWorkspaces}=await import('../src/lib/workspace/membership.ts');for(const role of ['department_admin_sales_rep','department_admin','sales_rep']){assert.equal(canSwitchWorkspaces('sales',role,true),true);assert.equal(canSwitchWorkspaces('sales',role,false),false);assert.equal(canSwitchWorkspaces('axcel',role,true),false);assert.equal(canSwitchWorkspaces('axcel',role,false),false);}assert.equal(canSwitchWorkspaces('sales','organization_admin',false),true);assert.equal(canSwitchWorkspaces('axcel','organization_admin',false),true);});

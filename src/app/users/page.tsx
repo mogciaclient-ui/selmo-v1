@@ -1,3 +1,4 @@
+import {AxcelUsersPage} from '@/components/axcel/users-page';
 import {departmentOptions as departmentOptionQuery} from '@/lib/workspace/department-options';
 import { getRoleLabels } from "@/lib/auth/roles";
 import type { AuthRole } from "@/lib/auth/types";
@@ -9,6 +10,7 @@ import { requireOrganizationAdmin } from "@/lib/auth/require-auth";
 type UserRow = { id: string; firebase_uid: string | null; email: string; role: AuthRole; status: "active" | "inactive"; employees: { name: string } | { name: string }[] | null; app_user_departments: { departments: { name: string } | { name: string }[] | null }[] };
 export default async function UsersPage() {
   const context = await requireOrganizationAdmin();
+  if(context.workspace==='axcel')return <AxcelUsersPage user={context}/>;
   const roleLabels = getRoleLabels(context.workspace);
   const [{ data: departments }, { data }] = await Promise.all([departmentOptionQuery(context), context.db.from("app_users").select("id,firebase_uid,email,role,status,employees(name),app_user_departments(departments(name))").eq("organization_id", context.organizationId).order("created_at")]);
   const users = (data ?? []) as unknown as UserRow[];

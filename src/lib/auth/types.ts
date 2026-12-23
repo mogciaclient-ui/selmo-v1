@@ -12,6 +12,7 @@ export type AuthContext = {
   displayName: string;
   role: AuthRole;
   canSwitchRole?: boolean;
+  canSwitchWorkspace?: boolean;
   viewMode?: "sales" | "manager";
   status: "active" | "inactive";
   departmentIds: string[];
